@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
@@ -75,7 +76,7 @@ class AppDatabase {
     return AppDatabase._(db);
   }
 
-  static const schemaVersion = 17;
+  static const schemaVersion = 18;
 
   /// Schema changes since version 1; existing data is kept.
   static Future<void> migrate(Database db, int from, int to) async {
@@ -184,7 +185,29 @@ class AppDatabase {
       // v1.24.0: each playlist's (and the liked songs') own queue (ListQueue).
       await db.execute('CREATE TABLE list_queues(key TEXT PRIMARY KEY, state TEXT NOT NULL)');
     }
+    if (from < 18 && to >= 18) {
+      // v1.24.1: where an iTunes cover came from (by the picture's SHA-256),
+      // so the Discord status shows that very picture.
+      await db.execute('CREATE TABLE cover_urls(sha TEXT PRIMARY KEY, url TEXT NOT NULL)');
+    }
   }
+
+  // ---------- covers' iTunes addresses (1.24.1) ----------
+
+  /// [bytes] (a cover just stored) came from [url] on iTunes.
+  Future<void> setCoverUrl(List<int> bytes, String url) => setCoverUrlOf(sha256Of(bytes), url);
+
+  Future<void> setCoverUrlOf(String sha, String url) =>
+      db.insert('cover_urls', {'sha': sha, 'url': url}, conflictAlgorithm: ConflictAlgorithm.replace);
+
+  /// The iTunes address of the picture with this SHA-256, if it came from there.
+  Future<String?> coverUrlOf(String sha) async =>
+      (await db.query('cover_urls', columns: ['url'], where: 'sha = ?', whereArgs: [sha], limit: 1)).firstOrNull?['url'] as String?;
+
+  /// Every known one (sync sends those of the synced songs' covers).
+  Future<Map<String, String>> coverUrls() async => {for (final r in await db.query('cover_urls')) '${r['sha']}': '${r['url']}'};
+
+  static String sha256Of(List<int> bytes) => crypto.sha256.convert(bytes).toString();
 
   static Map<String, int> partsFrom(Object? json) {
     try {

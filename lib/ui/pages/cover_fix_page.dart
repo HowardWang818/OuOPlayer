@@ -89,6 +89,8 @@ class _CoverFixPageState extends ConsumerState<CoverFixPage> {
           await writeTags(t.uri, TagEdit(title: t.title, artist: t.artist, album: t.album, cover: bytes));
         }
         final art = await ref.read(scannerProvider).storeArt(bytes, 'image/jpeg');
+        // Discord shows this very picture (1.24.1).
+        await db.setCoverUrl(bytes, h.url);
         final updated = Track(
           id: t.id,
           uri: t.uri,

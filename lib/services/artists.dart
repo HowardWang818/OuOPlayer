@@ -83,6 +83,19 @@ List<String> splitArtists(String raw) {
   return out;
 }
 
+/// [credit] with each name in it that is the artist [key] (as [dir] tells)
+/// written [to]; the other names and the separators stay (1.24.1: renaming
+/// an artist renames its songs).
+String renameInCredit(String credit, ArtistDirectory dir, String key, String to) => credit.splitMapJoin(
+      _split,
+      onMatch: (m) => m[0]!,
+      onNonMatch: (part) {
+        final name = part.trim();
+        if (name.isEmpty || dir.keyOf(name) != key) return part;
+        return part.replaceFirst(name, to);
+      },
+    );
+
 /// Names the user changed in OuOPlayer (歌手頁 →「重新命名歌手」): the
 /// artist's usual name → the user's name. Kept in the settings table (so it
 /// is in backups); the song files are never touched.

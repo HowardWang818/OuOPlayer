@@ -8,6 +8,7 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/discord_config.dart';
+import '../data/db/database.dart';
 import '../data/models/track.dart';
 import '../providers/providers.dart';
 import 'cover_finder.dart';
@@ -95,6 +96,20 @@ class SendWindow {
 /// them away, and the song was then remembered as having no cover). A
 /// lookup that failed is tried again after a minute; only 「none found」 is
 /// remembered.
+/// The iTunes address [t]'s own cover came from (找封面, a download, or the
+/// other device's), at Discord's size; null when it didn't come from there.
+Future<String?> ownCoverUrl(AppDatabase db, Track t) async {
+  final art = t.art;
+  if (art == null || art.startsWith('http')) return null;
+  final f = File(art);
+  if (!f.existsSync()) return null;
+  final url = await db.coverUrlOf(AppDatabase.sha256Of(await f.readAsBytes()));
+  return url == null ? null : discordSize(url);
+}
+
+/// The same iTunes picture at 600 × 600 (any size comes from the same path).
+String discordSize(String url) => url.replaceFirst(RegExp(r'/\d+x\d+bb\.'), '/600x600bb.');
+
 class CoverLookup {
   CoverLookup(this._find, {DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
 
@@ -107,29 +122,33 @@ class CoverLookup {
 
   static const retryAfter = Duration(minutes: 1);
 
+  /// One song with one picture (1.24.1: a cover changed is looked up again).
+  static String _key(Track t) => '${t.id}|${t.art}';
+
   /// The cover already known (null: none yet, or none at all).
-  String? known(Track t) => t.art != null && t.art!.startsWith('https://') ? t.art : _found[t.id];
+  String? known(Track t) => t.art != null && t.art!.startsWith('https://') ? t.art : _found[_key(t)];
 
   /// Nothing more to look up for [t] now.
   bool settled(Track t) {
-    if (known(t) != null || _found.containsKey(t.id)) return true;
-    final failed = _failedAt[t.id];
+    if (known(t) != null || _found.containsKey(_key(t))) return true;
+    final failed = _failedAt[_key(t)];
     return failed != null && _clock().difference(failed) < retryAfter;
   }
 
   Future<String?> get(Track t) {
     if (settled(t)) return Future.value(known(t));
-    return _running[t.id] ??= () async {
+    final key = _key(t);
+    return _running[key] ??= () async {
       try {
         final url = await _find(t);
-        _found[t.id] = url;
-        _failedAt.remove(t.id);
+        _found[key] = url;
+        _failedAt.remove(key);
         return url;
       } catch (_) {
-        _failedAt[t.id] = _clock();
+        _failedAt[key] = _clock();
         return null;
       } finally {
-        _running.remove(t.id);
+        _running.remove(key);
       }
     }();
   }
@@ -383,6 +402,9 @@ class DiscordPresence {
   Timer? _later;
   final _window = SendWindow();
   late final _covers = CoverLookup((t) async {
+    // The cover OuOPlayer shows came from iTunes: that very picture (1.24.1).
+    final own = await ownCoverUrl(_ref.read(dbProvider), t);
+    if (own != null) return own;
     final hit = await CoverFinder(_ref.read(iTunesSearchProvider), pause: Duration.zero).find(t);
     return hit != null && hit.level == MatchLevel.sure ? hit.song.artwork : null;
   });

@@ -1,8 +1,14 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/db/database.dart';
+import '../../data/models/track.dart';
 import '../../providers/providers.dart';
+import '../../services/tag_backlog.dart';
+import '../../services/tag_editor.dart';
 import '../../services/artist_images.dart';
 import '../../services/artist_merge.dart';
 import '../../services/artists.dart';
@@ -11,8 +17,11 @@ import 'art_image.dart';
 import 'dialogs.dart';
 import '../../theme/looks.dart';
 
-/// 歌手頁 ⋮ →「重新命名歌手」: only OuOPlayer's name changes, never the files.
-/// Naming it like another artist merges the two (after a warning).
+/// 歌手頁 ⋮ →「重新命名歌手」: the artist's songs get the new name (1.24.1;
+/// before, only the name shown changed, so the songs and the artist list
+/// kept the old one and merging did nothing). Written into the files that
+/// take it, synced like 編輯資訊. Naming it like another artist merges the
+/// two (after a warning).
 Future<void> renameArtist(BuildContext context, WidgetRef ref, String name) async {
   final to = (await promptText(context, title: '重新命名歌手', initial: name))?.trim();
   if (to == null || to.isEmpty || to == name || !context.mounted) return;
@@ -23,19 +32,50 @@ Future<void> renameArtist(BuildContext context, WidgetRef ref, String name) asyn
     final mine = artists.where((a) => dir.keyOf(a.name) == dir.keyOf(name)).firstOrNull?.count ?? 0;
     if (!await confirmDelete(context,
         title: '和「${other.name}」合併？',
-        message: '已經有叫「${other.name}」的歌手（${other.count} 首）。改名後兩位會合併成一位，共 ${other.count + mine} 首。\n'
-            '音樂檔不會被修改，之後可以用「還原原本的名字」分開。',
+        message: '已經有叫「${other.name}」的歌手（${other.count} 首）。改名後兩位會合併成一位，共 ${other.count + mine} 首，'
+            '這些歌的歌手都會改成「${other.name}」。',
         action: '合併')) {
       return;
     }
   }
   final shown = other?.name ?? to;
-  await ref.read(settingsProvider.notifier).setArtistRenames(ArtistRenames.renamed(ArtistRenames.all, name, shown));
+  final changed = await renameArtistSongs(ref.read(dbProvider), name, shown, onUpdated: ref.read(audioHandlerProvider).updateTrackInfo);
+  // The songs carry the name now: no name shown in their place any more.
+  await ref.read(settingsProvider.notifier).setArtistRenames(ArtistRenames.restored(ArtistRenames.all, name));
   await ArtistImages.moveCustom(name, shown);
   ref.invalidate(artistImageProvider);
   if (!context.mounted) return;
-  toast(context, other == null ? '已改名為「$shown」' : '已和「$shown」合併');
+  toast(context, other == null ? '已改名為「$shown」（$changed 首）' : '已和「$shown」合併（$changed 首）');
   Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => CollectionPage.artist(shown)));
+}
+
+/// The songs credited to the artist shown as [from] (however its name is
+/// written in them) credited to [to] instead, in OuOPlayer and in the files
+/// that take it (others wait in [TagBacklog]). Returns how many changed.
+Future<int> renameArtistSongs(AppDatabase db, String from, String to, {void Function(Track)? onUpdated}) async {
+  final all = await db.tracks();
+  final dir = ArtistDirectory(all.map((t) => t.artist));
+  final key = dir.keyOf(from);
+  var changed = 0;
+  for (final t in all) {
+    if (!dir.keysOf(t.artist).contains(key)) continue;
+    final artist = renameInCredit(t.artist, dir, key, to);
+    if (artist == t.artist) continue;
+    final updated = Track(
+        id: t.id, uri: t.uri, title: t.title, artist: artist, album: t.album, durationMs: t.durationMs, art: t.art,
+        source: t.source, trackNo: t.trackNo, addedAt: t.addedAt);
+    if ((t.source == TrackSource.local || t.source == TrackSource.download) && canWriteTags(t.uri) && File(t.uri).existsSync()) {
+      try {
+        if (!await writeTagsQuietly(t.uri, TagEdit(title: t.title, artist: artist, album: t.album))) await TagBacklog.add(db, [t.id]);
+      } catch (_) {
+        await TagBacklog.add(db, [t.id]);
+      }
+    }
+    await db.updateTrackInfo(updated);
+    onUpdated?.call(updated);
+    changed++;
+  }
+  return changed;
 }
 
 /// Back to the name(s) in the song files.

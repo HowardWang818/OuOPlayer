@@ -136,13 +136,30 @@ class EditSync {
         if (l != null) lyrics[root] = {'l': l.lrc, 'm': l.manual, 'at': l.at};
       }
     }
-    return {'edits': edits, 'lyrics': lyrics};
+    // Where the covers came from on iTunes (1.24.1): the other device's
+    // Discord status shows the same picture.
+    final known = await db.coverUrls();
+    final urls = <String, String>{
+      for (final e in edits.values)
+        if ((e as Map)['c'] is String && known[e['c']] != null) e['c'] as String: known[e['c']]!,
+    };
+    return {'edits': edits, 'lyrics': lyrics, if (urls.isNotEmpty) 'urls': {for (final k in urls.keys.toList()..sort()) k: urls[k]}};
   }
 
   /// Applies the other devices' edits and lyrics here. Returns how many songs changed.
   Future<int> apply(List<Map> theirs, String me, Map<String, String> files) async {
     adoptedLyrics.clear();
     var changed = 0;
+    // Covers' iTunes addresses (1.24.1): kept by the picture, not a change.
+    final known = await db.coverUrls();
+    for (final dev in theirs) {
+      for (final e in ((dev['urls'] as Map?) ?? const {}).entries) {
+        if (e.value is String && known['${e.key}'] != e.value) {
+          await db.setCoverUrlOf('${e.key}', e.value as String);
+          known['${e.key}'] = e.value as String;
+        }
+      }
+    }
     final library = await db.tracks();
     final roots = await this.roots(library);
     final rows = await db.db.query('track_edits');

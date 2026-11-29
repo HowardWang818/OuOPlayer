@@ -1147,6 +1147,10 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       'position': (before?.position ?? player.position).inMilliseconds,
       // Pre-shuffle order, as indexes into the saved queue.
       if (before?.shuffled ?? _shuffled) 'original': before?.original ?? originalOrder,
+      // The list it was started from (1.24.1): opened again, it is still
+      // that list's queue.
+      if ((before?.source ?? queueSource) != null) 'source': before?.source ?? queueSource,
+      if (before == null && _shuffled && _unshuffled.isEmpty) 'listShuffled': true,
     };
     await _db.setSetting('last_session', jsonEncode(data));
     // 連上車子時切回音樂: the last queue without podcasts, kept apart.
@@ -1296,11 +1300,14 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       await _loadQueue(record: false, () async {
         _replaced();
         _tracks = list;
+        _round = list;
+        queueSource = data['source'] as String?;
         queue.add(_tracks.map(_item).toList());
         final original = (data['original'] as List?)?.cast<int>();
         final valid = original != null && original.length == list.length && original.every((i) => i >= 0 && i < list.length);
         _unshuffled = valid ? [for (final i in original) list[i]] : [];
-        _setShuffled(valid);
+        // A list's own queue shows shuffled without an order to go back to.
+        _setShuffled(valid || data['listShuffled'] == true);
         await player.setShuffleModeEnabled(false);
         await player
             .setAudioSources(list.map(_source).toList(),

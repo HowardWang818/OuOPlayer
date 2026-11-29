@@ -39,13 +39,17 @@ class DownloadFinish {
     var named = Track(
         id: t.id, uri: t.uri, title: n.title, artist: n.artist, album: n.album, durationMs: t.durationMs, art: t.art, source: t.source, trackNo: t.trackNo, addedAt: t.addedAt);
     Uint8List? cover;
+    String? coverUrl;
     // The official cover when surely the same song (sharp, 封面大小);
     // otherwise the search result's square one (YT Music / SoundCloud, often
     // small); otherwise the thumbnail that came with the download.
     try {
       await CoverFinder.loadSize(db);
       final hit = await finder.find(named);
-      if (hit != null && hit.level == MatchLevel.sure) cover = await finder.download(hit.url);
+      if (hit != null && hit.level == MatchLevel.sure) {
+        cover = await finder.download(hit.url);
+        coverUrl = hit.url;
+      }
     } catch (_) {}
     if (cover == null && squareArt(task.art)) {
       try {
@@ -54,6 +58,8 @@ class DownloadFinish {
       } catch (_) {}
     }
     final art = cover == null ? t.art : await storeArt(cover, 'image/jpeg');
+    // Discord shows this very picture (1.24.1).
+    if (cover != null && coverUrl != null) await db.setCoverUrl(cover, coverUrl);
     if (n.title == t.title && n.artist == t.artist && n.album == t.album && art == t.art) return t;
     named = Track(
         id: t.id, uri: t.uri, title: n.title, artist: n.artist, album: n.album, durationMs: t.durationMs, art: art, source: t.source, trackNo: t.trackNo, addedAt: t.addedAt);

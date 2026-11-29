@@ -71,6 +71,34 @@ List<String> entryKeys(List<Track> tracks) {
   ];
 }
 
+/// [entryKeys] for [tracks] (a queue), each song again taking the number it
+/// had in [before] (the queue saved last time): a song twice in a list kept
+/// apart the same way whichever order the queue plays them in.
+List<String> keysLike(List<Track> tracks, List<String> before) {
+  String base(String k) => k.split('#').first;
+  final left = <String, List<String>>{};
+  for (final k in before) {
+    left.putIfAbsent(base(k), () => []).add(k);
+  }
+  final used = <String>{};
+  final out = <String>[];
+  for (final t in tracks) {
+    final b = songKey(t.title, t.artist);
+    final pool = left[b];
+    String? k = pool == null || pool.isEmpty ? null : pool.removeAt(0);
+    if (k == null || used.contains(k)) {
+      var n = 1;
+      do {
+        k = n == 1 ? b : '$b#$n';
+        n++;
+      } while (used.contains(k) || before.contains(k));
+    }
+    used.add(k);
+    out.add(k);
+  }
+  return out;
+}
+
 /// [q] for the list as it is now ([keys], in the list's own order): songs no
 /// longer in it are taken out, new ones go into what is still to come
 /// (somewhere random when shuffled, else at the end). The song it was at
@@ -299,7 +327,7 @@ class ListQueues {
     if (list.isEmpty) return;
     final old = _queues[key!];
     final q = ListQueue(
-      order: entryKeys(list),
+      order: keysLike(list, old?.order ?? const []),
       index: handler.player.currentIndex ?? 0,
       positionMs: handler.player.position.inMilliseconds,
       shuffled: old?.shuffled ?? handler.shuffled,
@@ -340,7 +368,7 @@ class ListQueues {
       final shown = await tracksOf(key);
       final keys = entryKeys(shown);
       final current = isCurrent(key);
-      final base = current ? q.copyWith(order: entryKeys(handler.queueTracks), index: handler.player.currentIndex ?? q.index) : q;
+      final base = current ? q.copyWith(order: keysLike(handler.queueTracks, q.order), index: handler.player.currentIndex ?? q.index) : q;
       final next = reconcile(base, keys, random: _random);
       if (jsonEncode(next.order) == jsonEncode(base.order)) continue;
       await _put(key, next);
