@@ -795,8 +795,12 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     ));
   }
 
+  /// 1.25.0: a podcast episode kept on the device plays from its file.
+  String? Function(String uri)? podcastFile;
+
   AudioSource _source(Track t) {
-    final uri = t.isRemote ? Uri.parse(t.uri) : Uri.file(t.uri);
+    final kept = t.source == TrackSource.podcast ? podcastFile?.call(t.uri) : null;
+    final uri = kept != null ? Uri.file(kept) : (t.isRemote ? Uri.parse(t.uri) : Uri.file(t.uri));
     return AudioSource.uri(uri, tag: _item(t));
   }
 

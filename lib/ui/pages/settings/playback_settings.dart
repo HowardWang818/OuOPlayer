@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import '../../../providers/providers.dart';
 import '../../../services/desktop_tray.dart';
 import '../../../services/discord_presence.dart' show DiscordPresenceOn, discordPresenceOnProvider;
 import '../../../services/equalizer.dart';
+import '../../../services/podcast_downloads.dart';
 import '../../../services/sleep_timer.dart';
 import '../../widgets/sleep_timer_sheet.dart';
 import '../equalizer_page.dart';
@@ -96,6 +98,25 @@ class PlaybackSettingsPage extends ConsumerWidget {
         value: s.unplayedFirst,
         onChanged: n.setUnplayedFirst,
       ),
+      _DbSwitch(
+        keyName: PodcastDownloads.autoDownloadKey,
+        icon: Icons.download_for_offline_outlined,
+        title: '自動下載 Podcast 新集數',
+        subtitle: '訂閱的節目有新集數時下載（手機只在 Wi-Fi）',
+        onChanged: (v) async {
+          if (v) unawaited(ref.read(podcastDownloadsProvider).downloadNew());
+        },
+      ),
+      _DbSwitch(
+        keyName: PodcastDownloads.autoDeleteKey,
+        icon: Icons.auto_delete_outlined,
+        title: '聽完的 Podcast 自動刪除下載',
+        subtitle: '聽完 24 小時後刪除下載的單集',
+        on: true,
+        onChanged: (v) async {
+          if (v) unawaited(ref.read(podcastDownloadsProvider).cleanUp());
+        },
+      ),
       SettingSwitch(
         secondary: const Icon(Icons.all_inclusive),
         title: const Text('佇列播完後繼續加歌曲'),
@@ -116,8 +137,11 @@ class PlaybackSettingsPage extends ConsumerWidget {
 
 /// A switch kept straight in the settings table (Windows window options).
 class _DbSwitch extends ConsumerStatefulWidget {
-  const _DbSwitch({required this.keyName, required this.icon, required this.title, required this.subtitle, required this.onChanged});
+  const _DbSwitch({required this.keyName, required this.icon, required this.title, required this.subtitle, required this.onChanged, this.on = false});
   final String keyName;
+
+  /// When nothing was chosen yet.
+  final bool on;
   final IconData icon;
   final String title;
   final String subtitle;
@@ -134,7 +158,7 @@ class _DbSwitchState extends ConsumerState<_DbSwitch> {
   void initState() {
     super.initState();
     ref.read(dbProvider).allSettings().then((s) {
-      if (mounted) setState(() => _on = s[widget.keyName] == 'true');
+      if (mounted) setState(() => _on = s[widget.keyName] == null ? widget.on : s[widget.keyName] == 'true');
     });
   }
 

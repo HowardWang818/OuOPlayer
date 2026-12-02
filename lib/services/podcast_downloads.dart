@@ -1,0 +1,243 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:path/path.dart' as p;
+
+import '../data/db/database.dart';
+import '../data/models/track.dart';
+import 'download_service.dart';
+import 'network_check.dart';
+import 'podcast_service.dart';
+import 'song_matcher.dart' show foldText;
+
+/// What an episode's download button shows.
+enum EpisodeDownload { none, queued, running, done }
+
+/// 1.25.0: podcast episodes kept on the device, as the episode's offline
+/// copy (played from the file, never a song in the library), new episodes
+/// downloaded by themselves, and the ones listened to removed a day later.
+class PodcastDownloads {
+  PodcastDownloads(this.db, this.downloads, {required this.dir, required this.fetch, DateTime Function()? clock, this.mayDownload})
+      : _clock = clock ?? DateTime.now;
+
+  final AppDatabase db;
+  final DownloadService downloads;
+
+  /// The app's own folder for episodes (not scanned into the library).
+  final Future<String> Function() dir;
+  final Future<PodcastFeed> Function(String feedUrl) fetch;
+  final DateTime Function() _clock;
+
+  /// Phone: only over Wi-Fi (null: always).
+  final Future<bool> Function()? mayDownload;
+
+  /// Episode address → its file (kept in step with the library).
+  Map<String, String> files = {};
+  late final Future<void> ready = reload();
+
+  static const autoDownloadKey = 'podcast_auto_download';
+  static const autoDeleteKey = 'podcast_auto_delete';
+  static const _seenKey = 'podcast_seen';
+  static const _declinedKey = 'podcast_reclaim_declined';
+  static const keepAfterListened = Duration(hours: 24);
+  static const newPerShow = 3;
+
+  Future<void> reload() async {
+    try {
+      files = await db.podcastDownloads();
+    } catch (_) {}
+  }
+
+  /// The file to play for [uri], if it is here.
+  String? fileFor(String uri) {
+    final f = files[uri];
+    return f != null && File(f).existsSync() ? f : null;
+  }
+
+  DownloadTask? _task(String uri) =>
+      downloads.allTasks.where((t) => t.url == uri && t.saveTo != null && t.active).firstOrNull;
+
+  EpisodeDownload stateOf(String uri) {
+    if (fileFor(uri) != null) return EpisodeDownload.done;
+    final t = _task(uri);
+    if (t == null) return EpisodeDownload.none;
+    return t.status == DownloadStatus.running ? EpisodeDownload.running : EpisodeDownload.queued;
+  }
+
+  /// 0–1 while it downloads.
+  double progressOf(String uri) => _task(uri)?.progress ?? 0;
+
+  Future<String> _pathFor(String uri) async {
+    var ext = p.extension(Uri.tryParse(uri)?.path ?? '').toLowerCase();
+    if (ext.isEmpty || ext.length > 5) ext = '.mp3';
+    return p.join(await dir(), '${sha1.convert(utf8.encode(uri)).toString().substring(0, 20)}$ext');
+  }
+
+  /// Downloads [episode] of [feedUrl] (nothing when it's already here or on its way).
+  Future<void> download(Track episode, {String? feedUrl}) async {
+    await ready;
+    if (stateOf(episode.uri) != EpisodeDownload.none) return;
+    final target = await _pathFor(episode.uri);
+    final task = downloads.add(episode.uri, kind: DownloadKind.direct, title: episode.title, art: episode.art);
+    task
+      ..saveTo = target
+      ..onSaved = (path) async {
+        await db.savePodcastDownload(episode.uri, path, feedUrl: feedUrl, title: episode.title);
+        files[episode.uri] = path;
+      };
+  }
+
+  Future<void> cancel(String uri) async {
+    final t = _task(uri);
+    if (t != null) await downloads.cancel(t);
+  }
+
+  /// The file goes, the episode stays (streamed again).
+  Future<void> delete(String uri) async {
+    await ready;
+    final f = files.remove(uri);
+    if (f != null) {
+      try {
+        await File(f).delete();
+      } catch (_) {}
+    }
+    await db.deletePodcastDownload(uri);
+  }
+
+  /// 聽完自動刪除: episodes listened to more than [keepAfterListened] ago.
+  Future<int> cleanUp() async {
+    await ready;
+    if ((await db.allSettings())[autoDeleteKey] == 'false') return 0;
+    final before = _clock().subtract(keepAfterListened).millisecondsSinceEpoch;
+    var gone = 0;
+    for (final r in await db.podcastProgressRows()) {
+      final uri = '${r['uri']}';
+      if (r['finished'] != 1 || ((r['updated_at'] as int?) ?? 0) > before || !files.containsKey(uri)) continue;
+      await delete(uri);
+      gone++;
+    }
+    return gone;
+  }
+
+  /// 自動下載新集數: episodes out since the last look, the newest
+  /// [newPerShow] of each show. The first look only notes where shows are.
+  Future<int> downloadNew() async {
+    await ready;
+    final s = await db.allSettings();
+    if (s[autoDownloadKey] != 'true') return 0;
+    if (mayDownload != null && !await mayDownload!()) return 0;
+    Map<String, Object?> seen;
+    try {
+      seen = (jsonDecode(s[_seenKey] ?? '{}') as Map).cast<String, Object?>();
+    } catch (_) {
+      seen = {};
+    }
+    var started = 0;
+    for (final show in await db.podcasts()) {
+      final PodcastFeed feed;
+      try {
+        feed = await fetch(show.feedUrl);
+      } catch (_) {
+        continue;
+      }
+      final dates = feed.published.values;
+      if (dates.isEmpty) continue;
+      final newest = dates.reduce((a, b) => a.isAfter(b) ? a : b).millisecondsSinceEpoch;
+      final last = (seen[show.feedUrl] as num?)?.toInt();
+      seen[show.feedUrl] = newest;
+      if (last == null) continue;
+      final fresh = [for (final e in feed.episodes) if ((feed.published[e.uri]?.millisecondsSinceEpoch ?? 0) > last) e]
+        ..sort((a, b) => feed.published[b.uri]!.compareTo(feed.published[a.uri]!));
+      for (final e in fresh.take(newPerShow)) {
+        await download(e, feedUrl: show.feedUrl);
+        started++;
+      }
+    }
+    await db.setSetting(_seenKey, jsonEncode(seen));
+    return started;
+  }
+
+  /// Episodes downloaded before 1.25.0, now songs in the library: (the song,
+  /// the episode it is, its show). Ones turned down before aren't asked again.
+  Future<List<(Track, Track, String)>> oldDownloads() async {
+    await ready;
+    final declined = <String>{};
+    try {
+      declined.addAll(((jsonDecode((await db.allSettings())[_declinedKey] ?? '[]') as List).cast<String>()));
+    } catch (_) {}
+    final byTitle = <String, (Track, String)>{};
+    for (final show in await db.podcasts()) {
+      try {
+        final feed = await fetch(show.feedUrl);
+        for (final e in feed.episodes) {
+          if (!files.containsKey(e.uri)) byTitle.putIfAbsent(foldText(e.title), () => (e, show.feedUrl));
+        }
+      } catch (_) {}
+    }
+    if (byTitle.isEmpty) return const [];
+    final out = <(Track, Track, String)>[];
+    for (final t in await db.tracks()) {
+      if (t.source != TrackSource.download || declined.contains(t.id) || !File(t.uri).existsSync()) continue;
+      final hit = byTitle[foldText(t.title)] ?? byTitle[foldText(p.basenameWithoutExtension(t.uri))];
+      if (hit != null) out.add((t, hit.$1, hit.$2));
+    }
+    return out;
+  }
+
+  /// [found] become the episodes' downloads: the files move into the
+  /// episodes' folder (none is deleted) and leave the library.
+  Future<void> takeBack(List<(Track, Track, String)> found) async {
+    for (final (song, episode, feedUrl) in found) {
+      final target = await _pathFor(episode.uri);
+      try {
+        await Directory(p.dirname(target)).create(recursive: true);
+        try {
+          await File(song.uri).rename(target);
+        } on FileSystemException {
+          await File(song.uri).copy(target);
+          await File(song.uri).delete();
+        }
+      } catch (_) {
+        continue;
+      }
+      await db.savePodcastDownload(episode.uri, target, feedUrl: feedUrl, title: episode.title);
+      files[episode.uri] = target;
+      await db.deleteTracks([song.id]);
+    }
+  }
+
+  /// Not asked about [found] again.
+  Future<void> decline(List<(Track, Track, String)> found) async {
+    final s = await db.allSettings();
+    final declined = <String>{};
+    try {
+      declined.addAll(((jsonDecode(s[_declinedKey] ?? '[]') as List).cast<String>()));
+    } catch (_) {}
+    declined.addAll(found.map((f) => f.$1.id));
+    await db.setSetting(_declinedKey, jsonEncode(declined.toList()));
+  }
+
+  Timer? _timer;
+
+  /// While the app runs: a look soon after start, then every three hours.
+  void start() {
+    Future<void> look() async {
+      try {
+        await cleanUp();
+        await downloadNew();
+      } catch (_) {}
+    }
+
+    _timer = Timer(const Duration(seconds: 30), () {
+      unawaited(look());
+      _timer = Timer.periodic(const Duration(hours: 3), (_) => unawaited(look()));
+    });
+  }
+
+  void dispose() => _timer?.cancel();
+
+  /// Phone: Wi-Fi only (mobile data, or not known, waits).
+  static Future<bool> wifiOnly() async => !Platform.isAndroid || await songsMayTransfer();
+}

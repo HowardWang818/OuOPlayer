@@ -41,6 +41,11 @@ class DownloadTask {
   /// Liked once downloaded (♥ pressed while a preview played).
   bool like = false;
 
+  /// 1.25.0, a podcast episode: the file goes here, not into the library,
+  /// and [onSaved] is told.
+  String? saveTo;
+  Future<void> Function(String path)? onSaved;
+
   /// The cover shown while it downloads (the search result's), then the
   /// song's own once it is in the library.
   String? art;
@@ -570,6 +575,23 @@ class DownloadService {
       t.addLog('網址是網頁（$type），改用 yt-dlp');
       _emit();
       return _runYtDlp(t, workDir);
+    }
+    final saveTo = t.saveTo;
+    if (saveTo != null) {
+      await Directory(p.dirname(saveTo)).create(recursive: true);
+      try {
+        await File(part).rename(saveTo);
+      } on FileSystemException {
+        await File(part).copy(saveTo);
+        await File(part).delete();
+      }
+      t.files.add(saveTo);
+      await t.onSaved?.call(saveTo);
+      t
+        ..status = DownloadStatus.done
+        ..progress = 1
+        ..detail = 'Podcast';
+      return;
     }
     await _finish(t, part);
     t

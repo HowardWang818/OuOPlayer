@@ -159,6 +159,7 @@ class _SyncSettingsPageState extends ConsumerState<SyncSettingsPage> {
         settingsSubheader(context, '其他同步'),
         for (final (key, title, sub) in const [
           ('sync_edits', '歌曲資料', '同步清單裡的歌：歌名、歌手、專輯、封面、歌詞的修改，另一台同一首歌也跟著改'),
+          ('sync_podcasts', 'Podcast', '訂閱的節目和每一集聽到哪裡（下載的檔案不傳）'),
           ('sync_plays', '收聽紀錄', '播放次數、最近播放、收聽統計與年度回顧算兩台加起來（只傳歌名和時間，不傳檔案）'),
           ('sync_theme', '外觀主題', '設定 → 外觀 選的顏色主題（含自訂顏色）：在一台換了，另一台同步後也跟著換；深色／淺色各自設定'),
         ])

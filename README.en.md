@@ -109,8 +109,10 @@ Get it from [Releases](https://github.com/HowardWang818/OuOPlayer/releases/lates
 - The line being sung can show in Android Auto and in the notification
 
 **Podcasts**
-- Search, subscribe, download episodes
-- Remembers where you stopped in every episode; playback speed and silence skipping
+- Search, subscribe, download episodes (downloaded ones play offline and stay out of the music library)
+- New episode counts, unplayed / downloaded filters, mark as played, show notes
+- New episodes downloaded by themselves, played ones removed (both can be turned off)
+- Remembers where you stopped in every episode; playback speed and silence skipping; subscriptions and progress sync to your other device
 
 **Car and Bluetooth (Android)**
 - Android Auto: browse playlists, albums and podcasts, or search by voice

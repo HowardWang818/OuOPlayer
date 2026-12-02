@@ -19,6 +19,7 @@ import 'edits.dart';
 import 'merge.dart';
 import 'sync_log.dart';
 import 'plays.dart';
+import 'podcast_sync.dart';
 
 /// What one sync did.
 class SyncResult {
@@ -87,10 +88,12 @@ class SyncEngine implements SyncHooks {
         [if (before != after) '歌名「$before」改為「$after」', if (cover) '「$after」更換封面'].join('，'),
         device: _deviceNames[device]));
     plays = PlaySync(db);
+    podcasts = PodcastSync(db, drive);
   }
 
   late final EditSync edits;
   late final PlaySync plays;
+  late final PodcastSync podcasts;
 
   final AppDatabase db;
   final DriveStore drive;
@@ -525,6 +528,14 @@ class SyncEngine implements SyncHooks {
       received += got;
     }
 
+    // Podcasts (1.25.0): subscriptions and where each episode was listened to.
+    if (s['sync_podcasts'] != 'false') {
+      final (out, got) = await podcasts.run(me, files);
+      sent += out;
+      received += got;
+      if (got > 0) db.notifyChanged();
+    }
+
     // 外觀主題 (v1.16.0): the one chosen last, on every device that syncs it.
     if (s['sync_theme'] != 'false') {
       final (out, got) = await _syncTheme(me, files);
@@ -671,7 +682,7 @@ class SyncEngine implements SyncHooks {
   /// The other devices' sync files as they are now.
   static String _signature(String me, List<DriveFile> files) => ([
         for (final f in files)
-          if (RegExp(r'^v2-(state|edits|plays|relay|prefs)-').hasMatch(f.name) && !f.name.endsWith('-$me.json')) '${f.name}@${f.modified.millisecondsSinceEpoch}',
+          if (RegExp(r'^v2-(state|edits|plays|relay|prefs|podcasts)-').hasMatch(f.name) && !f.name.endsWith('-$me.json')) '${f.name}@${f.modified.millisecondsSinceEpoch}',
       ]..sort())
           .join('|');
 

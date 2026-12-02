@@ -53,6 +53,7 @@ OuOPlayer 使用 Google Drive API 的 `drive.appdata` 權限。這個權限只�
 - 為了傳到另一台裝置而暫存的歌曲檔案，對方下載後會從雲端移除
 - 你修改過的歌曲資料和歌詞，以及封面在 Apple iTunes 上的網址（用來讓 Discord 狀態顯示同一張封面）
 - 收聽紀錄：歌名、歌手、專輯、播放時間和收聽長度（含同一次播放每台各聽了多久）
+- Podcast：訂閱的節目（RSS 網址、名稱、主持人、圖片）、取消訂閱的時間，以及每一集聽到哪裡、是否聽完（不含下載的檔案）
 - 同步清單的佇列：每份勾選同步的清單裡歌曲的播放順序（歌名和歌手）、播到哪一首、是否隨機播放，以及最後操作的時間和裝置（不含播放秒數）
 - 裝置名稱（可在「設定 → 同步」更改）
 - 裝置名稱和最後上線時間，用來判斷每台裝置的同步狀態
@@ -139,6 +140,7 @@ OuOPlayer uses the Google Drive API `drive.appdata` scope. It reaches only OuOPl
 - Song files held for your other device, removed once that device has them
 - Song details and lyrics you edited, and where on Apple iTunes a cover came from (so the Discord status shows the same cover)
 - Listening history: title, artist, album, time played and time listened
+- Podcasts: the shows you subscribe to (feed address, title, host, image), when you unsubscribed, and where you stopped in each episode and whether you finished it (not the downloaded files)
 - The queues of synced playlists: the play order of each synced list (song titles and artists), which song it is at, whether it is shuffled, and when and on which device it was last changed (not the second within the song)
 - The device name (can be changed in Settings → Sync)
 - For a play continued on another device, how long each device played it

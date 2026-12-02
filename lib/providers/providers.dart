@@ -28,6 +28,7 @@ import '../services/native_names.dart';
 import '../services/online/itunes.dart';
 import '../services/online/online_search.dart';
 import '../services/online/ytmusic.dart';
+import '../services/podcast_downloads.dart';
 import '../services/podcast_service.dart';
 
 // ---------- core singletons (overridden in main) ----------
@@ -815,6 +816,29 @@ final podcastProgressProvider = FutureProvider((ref) {
   return ref.watch(dbProvider).podcastProgress();
 });
 final podcastFeedProvider = FutureProvider.family<PodcastFeed, String>((ref, url) => ref.watch(podcastServiceProvider).fetch(url));
+
+/// 1.25.0: episodes kept on the device.
+final podcastDownloadsProvider = Provider<PodcastDownloads>((ref) {
+  final d = PodcastDownloads(
+    ref.watch(dbProvider),
+    ref.watch(downloadServiceProvider),
+    dir: () async => p.join((await getApplicationSupportDirectory()).path, 'podcasts'),
+    // Fresh each time: the page's copy stays as it was opened.
+    fetch: (url) => ref.read(podcastServiceProvider).fetch(url),
+    mayDownload: PodcastDownloads.wifiOnly,
+  );
+  ref.read(audioHandlerProvider).podcastFile = d.fileFor;
+  ref.onDispose(d.dispose);
+  return d;
+});
+
+/// Which episodes are here (follows the library).
+final podcastFilesProvider = FutureProvider<Map<String, String>>((ref) async {
+  ref.watch(dbRevisionProvider);
+  final d = ref.watch(podcastDownloadsProvider);
+  await d.reload();
+  return d.files;
+});
 
 final scanProgressProvider = StreamProvider<ScanProgress>((ref) => ref.watch(scannerProvider).progress);
 

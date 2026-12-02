@@ -76,7 +76,7 @@ class AppDatabase {
     return AppDatabase._(db);
   }
 
-  static const schemaVersion = 18;
+  static const schemaVersion = 19;
 
   /// Schema changes since version 1; existing data is kept.
   static Future<void> migrate(Database db, int from, int to) async {
@@ -189,6 +189,12 @@ class AppDatabase {
       // v1.24.1: where an iTunes cover came from (by the picture's SHA-256),
       // so the Discord status shows that very picture.
       await db.execute('CREATE TABLE cover_urls(sha TEXT PRIMARY KEY, url TEXT NOT NULL)');
+    }
+    if (from < 19 && to >= 19) {
+      // v1.25.0: podcast episodes kept on the device (played from the file),
+      // and unsubscribing remembered (sync takes it to the other devices).
+      await db.execute('CREATE TABLE podcast_downloads(uri TEXT PRIMARY KEY, path TEXT NOT NULL, feed_url TEXT, title TEXT, at INTEGER)');
+      await db.execute('CREATE TABLE podcast_removed(feed_url TEXT PRIMARY KEY, at INTEGER NOT NULL)');
     }
   }
 
@@ -1103,16 +1109,72 @@ class AppDatabase {
         .toList();
   }
 
+  // ---------- podcast downloads (1.25.0) ----------
+
+  /// Episode address → its file here.
+  Future<Map<String, String>> podcastDownloads() async =>
+      {for (final r in await db.query('podcast_downloads')) '${r['uri']}': '${r['path']}'};
+
+  Future<void> savePodcastDownload(String uri, String path, {String? feedUrl, String? title}) async {
+    await db.insert('podcast_downloads', {'uri': uri, 'path': path, 'feed_url': feedUrl, 'title': title, 'at': DateTime.now().millisecondsSinceEpoch},
+        conflictAlgorithm: ConflictAlgorithm.replace);
+    _notify();
+  }
+
+  Future<void> deletePodcastDownload(String uri) async {
+    await db.delete('podcast_downloads', where: 'uri = ?', whereArgs: [uri]);
+    _notify();
+  }
+
+  /// Unsubscribed podcasts and when (sync).
+  Future<Map<String, int>> podcastsRemoved() async =>
+      {for (final r in await db.query('podcast_removed')) '${r['feed_url']}': r['at'] as int};
+
+  /// When each podcast was subscribed.
+  Future<Map<String, int>> podcastsAdded() async =>
+      {for (final r in await db.query('podcasts', columns: ['feed_url', 'added_at'])) '${r['feed_url']}': (r['added_at'] as int?) ?? 0};
+
+  /// A podcast as another device has it (sync): subscribed at [at].
+  Future<void> putPodcast(Podcast p, int at) async {
+    await db.insert('podcasts', {'feed_url': p.feedUrl, 'title': p.title, 'author': p.author, 'image': p.image, 'added_at': at},
+        conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.delete('podcast_removed', where: 'feed_url = ?', whereArgs: [p.feedUrl]);
+    _notify();
+  }
+
+  /// Unsubscribed on another device at [at] (sync).
+  Future<void> removePodcastAt(String feedUrl, int at) async {
+    await db.delete('podcasts', where: 'feed_url = ?', whereArgs: [feedUrl]);
+    await db.insert('podcast_removed', {'feed_url': feedUrl, 'at': at}, conflictAlgorithm: ConflictAlgorithm.replace);
+    _notify();
+  }
+
+  /// Another device's progress of an episode (sync), as it was there at [at].
+  Future<void> putPodcastProgress(String uri, int positionMs, int? durationMs, bool finished, int at) async {
+    await db.insert(
+      'podcast_progress',
+      {'uri': uri, 'position_ms': positionMs, 'duration_ms': durationMs, 'finished': finished ? 1 : 0, 'updated_at': at},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    _notify();
+  }
+
+  /// Progress rows with their time (sync).
+  Future<List<Map<String, Object?>>> podcastProgressRows() => db.query('podcast_progress');
+
   Future<void> savePodcast(Podcast p) async {
     await db.insert(
         'podcasts',
         {'feed_url': p.feedUrl, 'title': p.title, 'author': p.author, 'image': p.image, 'added_at': DateTime.now().millisecondsSinceEpoch},
         conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.delete('podcast_removed', where: 'feed_url = ?', whereArgs: [p.feedUrl]);
     _notify();
   }
 
   Future<void> deletePodcast(String feedUrl) async {
     await db.delete('podcasts', where: 'feed_url = ?', whereArgs: [feedUrl]);
+    // Remembered: the other devices unsubscribe too (1.25.0).
+    await db.insert('podcast_removed', {'feed_url': feedUrl, 'at': DateTime.now().millisecondsSinceEpoch}, conflictAlgorithm: ConflictAlgorithm.replace);
     _notify();
   }
 }

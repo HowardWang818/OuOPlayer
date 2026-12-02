@@ -4,7 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/track.dart';
 import '../../providers/providers.dart';
 import '../../services/network_check.dart';
-import '../../services/download_service.dart';
+import '../../services/podcast_downloads.dart';
+import '../../services/podcast_service.dart';
 import '../../theme/app_theme.dart';
 import '../widgets/art_image.dart';
 import '../widgets/image_viewer.dart';
@@ -38,12 +39,77 @@ class PodcastsPage extends ConsumerWidget {
       );
 }
 
-class PodcastList extends ConsumerWidget {
+/// Episodes not listened to that came out after the show was subscribed.
+int newEpisodes(PodcastFeed feed, Map<String, ({Duration position, Duration? duration, bool finished})> progress, int subscribedAt) => feed.episodes
+    .where((e) => !progress.containsKey(e.uri) && (feed.published[e.uri]?.millisecondsSinceEpoch ?? 0) > subscribedAt)
+    .length;
+
+final _podcastsAddedProvider = FutureProvider<Map<String, int>>((ref) {
+  ref.watch(dbRevisionProvider);
+  return ref.watch(dbProvider).podcastsAdded();
+});
+
+class PodcastList extends ConsumerStatefulWidget {
   const PodcastList({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PodcastList> createState() => _PodcastListState();
+}
+
+class _PodcastListState extends ConsumerState<PodcastList> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _offerOldDownloads());
+  }
+
+  /// 1.25.0: episodes downloaded before, now songs in the library.
+  Future<void> _offerOldDownloads() async {
+    final d = ref.read(podcastDownloadsProvider);
+    final List<(Track, Track, String)> found;
+    try {
+      found = await d.oldDownloads();
+    } catch (_) {
+      return;
+    }
+    if (found.isEmpty || !mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (c) => AlertDialog(
+        title: const Text('改成單集的下載？'),
+        content: SizedBox(
+          width: 420,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('音樂庫裡有 ${found.length} 首是之前下載的 Podcast 單集。改成單集的下載後會移出音樂庫，在節目裡播放（檔案不會刪除）：'),
+            const SizedBox(height: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 240),
+              child: ListView(shrinkWrap: true, children: [for (final f in found) Text('• ${f.$1.title}（${f.$2.artist}）')]),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('不要')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('改成單集')),
+        ],
+      ),
+    );
+    if (ok == null) return;
+    if (ok) {
+      await d.takeBack(found);
+      if (mounted) toast(context, '已改成 ${found.length} 集的下載');
+    } else {
+      await d.decline(found);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final list = ref.watch(podcastsProvider).value ?? const [];
+    final progress = ref.watch(podcastProgressProvider).value ?? const {};
+    final added = ref.watch(_podcastsAddedProvider).value ?? const {};
+    final accent = AppTheme.accent(context);
     return ListView(children: [
       ListTile(
         leading: Container(
@@ -71,22 +137,56 @@ class PodcastList extends ConsumerWidget {
           leading: ArtImage(p.image, size: listArtSize(context), icon: Icons.podcasts),
           title: Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis),
           subtitle: Text('Podcast • ${p.author}', maxLines: 1),
+          trailing: () {
+            final feed = ref.watch(podcastFeedProvider(p.feedUrl)).value;
+            final n = feed == null ? 0 : newEpisodes(feed, progress, added[p.feedUrl] ?? 0);
+            return n == 0
+                ? null
+                : Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(10)),
+                    child: Text('$n 集新的', style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontSize: 12)),
+                  );
+          }(),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PodcastEpisodesPage(podcast: p))),
         ),
     ]);
   }
 }
 
-class PodcastEpisodesPage extends ConsumerWidget {
+/// The episode list's filter.
+enum EpisodeFilter {
+  all('全部'),
+  unheard('未聽'),
+  downloaded('已下載');
+
+  const EpisodeFilter(this.label);
+  final String label;
+}
+
+class PodcastEpisodesPage extends ConsumerStatefulWidget {
   const PodcastEpisodesPage({super.key, required this.podcast});
   final Podcast podcast;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PodcastEpisodesPage> createState() => _PodcastEpisodesPageState();
+}
+
+class _PodcastEpisodesPageState extends ConsumerState<PodcastEpisodesPage> {
+  var _filter = EpisodeFilter.all;
+
+  Podcast get podcast => widget.podcast;
+
+  @override
+  Widget build(BuildContext context) {
     final feed = ref.watch(podcastFeedProvider(podcast.feedUrl));
     final handler = ref.read(audioHandlerProvider);
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     final progress = ref.watch(podcastProgressProvider).value ?? const {};
+    // The download buttons follow the downloads and the files here.
+    ref.watch(downloadsProvider);
+    ref.watch(podcastFilesProvider);
+    final downloads = ref.read(podcastDownloadsProvider);
     String? state(Track e) {
       final s = progress[e.uri];
       if (s == null) return null;
@@ -95,6 +195,13 @@ class PodcastEpisodesPage extends ConsumerWidget {
       if (total == null) return '聽到 ${formatDuration(s.position)}';
       final left = total - s.position;
       return '剩 ${(left.inSeconds / 60).ceil()} 分鐘';
+    }
+
+    double? heard(Track e) {
+      final s = progress[e.uri];
+      final total = s?.duration ?? e.duration;
+      if (s == null || s.finished || total == null || total.inMilliseconds == 0) return null;
+      return (s.position.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0);
     }
 
     final subscribed = (ref.watch(podcastsProvider).value ?? const <Podcast>[]).any((p) => p.feedUrl == podcast.feedUrl);
@@ -133,62 +240,178 @@ class PodcastEpisodesPage extends ConsumerWidget {
       body: feed.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => EmptyState.error(e, onRetry: () => ref.invalidate(podcastFeedProvider(podcast.feedUrl))),
-        data: (f) => ListView(children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(children: [
-              ZoomableArt(art: f.podcast.image, child: ArtImage(f.podcast.image, size: 120, radius: 8, icon: Icons.podcasts)),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(f.podcast.title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-                  Text(f.podcast.author, style: TextStyle(color: muted)),
-                  const SizedBox(height: 8),
-                  Text('${f.episodes.length} 集', style: TextStyle(color: muted)),
-                ]),
-              ),
-            ]),
-          ),
-          for (var i = 0; i < f.episodes.length; i++)
-            ListTile(
-              title: Text(f.episodes[i].title, maxLines: 2, overflow: TextOverflow.ellipsis),
-              subtitle: Text(
-                [
-                  state(f.episodes[i]),
-                  f.descriptions[f.episodes[i].uri],
-                  if (f.episodes[i].duration != null) formatDuration(f.episodes[i].duration),
-                ]
-                    .whereType<String>()
-                    .join(' • '),
-                style: TextStyle(color: muted),
-              ),
-              onTap: () => handler.playTracks(f.episodes, index: i),
-              onLongPress: progress[f.episodes[i].uri] == null
-                  ? null
-                  : () async {
-                      if (await confirmDelete(context,
-                          title: '清除「${f.episodes[i].title}」的收聽進度？', message: '會變回未聽過，下次從頭開始播放。', action: '清除')) {
-                        await ref.read(dbProvider).clearPodcastProgress(f.episodes[i].uri);
-                      }
-                    },
-              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                IconButton(
-                  tooltip: '下載',
-                  icon: const Icon(Icons.download_for_offline_outlined),
-                  onPressed: () async {
-                    if (!await okToDownload(context, warn: ref.read(settingsProvider).wifiWarning) || !context.mounted) return;
-                    ref.read(downloadServiceProvider).add(f.episodes[i].uri, kind: DownloadKind.direct, title: f.episodes[i].title);
-                    toast(context, '已加入下載佇列');
-                  },
-                ),
-                IconButton(
-                  icon: Icon(Icons.play_circle_fill, color: AppTheme.accent(context), size: 32),
-                  onPressed: () => handler.playTracks(f.episodes, index: i),
+        data: (f) {
+          bool keep(Track e) => switch (_filter) {
+                EpisodeFilter.all => true,
+                EpisodeFilter.unheard => !(progress[e.uri]?.finished ?? false),
+                EpisodeFilter.downloaded => downloads.stateOf(e.uri) == EpisodeDownload.done,
+              };
+          final shown = [for (var i = 0; i < f.episodes.length; i++) if (keep(f.episodes[i])) i];
+          return ListView(children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(children: [
+                ZoomableArt(art: f.podcast.image, child: ArtImage(f.podcast.image, size: 120, radius: 8, icon: Icons.podcasts)),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(f.podcast.title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+                    Text(f.podcast.author, style: TextStyle(color: muted)),
+                    const SizedBox(height: 8),
+                    Text('${f.episodes.length} 集', style: TextStyle(color: muted)),
+                  ]),
                 ),
               ]),
             ),
-        ]),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Wrap(spacing: 8, children: [
+                for (final filter in EpisodeFilter.values)
+                  ChoiceChip(label: Text(filter.label), selected: _filter == filter, onSelected: (_) => setState(() => _filter = filter)),
+              ]),
+            ),
+            if (shown.isEmpty)
+              Padding(padding: const EdgeInsets.all(24), child: Center(child: Text('沒有${_filter.label}的單集', style: TextStyle(color: muted)))),
+            for (final i in shown)
+              EpisodeTile(
+                episode: f.episodes[i],
+                feedUrl: podcast.feedUrl,
+                notes: f.notes[f.episodes[i].uri],
+                subtitle: [
+                  state(f.episodes[i]),
+                  f.descriptions[f.episodes[i].uri],
+                  if (f.episodes[i].duration != null) formatDuration(f.episodes[i].duration),
+                ].whereType<String>().join(' • '),
+                heard: heard(f.episodes[i]),
+                finished: progress[f.episodes[i].uri]?.finished ?? false,
+                onPlay: () => handler.playTracks(f.episodes, index: i),
+              ),
+          ]);
+        },
       ),
+    );
+  }
+}
+
+/// One episode: its progress, its download button (what it is doing shows
+/// at once: waiting, how far, done) and its ⋮ menu.
+class EpisodeTile extends ConsumerWidget {
+  const EpisodeTile(
+      {super.key, required this.episode, required this.feedUrl, required this.subtitle, required this.onPlay, this.notes, this.heard, this.finished = false});
+  final Track episode;
+  final String feedUrl;
+  final String subtitle;
+  final String? notes;
+  final double? heard;
+  final bool finished;
+  final VoidCallback onPlay;
+
+  Future<void> _download(BuildContext context, WidgetRef ref) async {
+    if (!await okToDownload(context, warn: ref.read(settingsProvider).wifiWarning) || !context.mounted) return;
+    await ref.read(podcastDownloadsProvider).download(episode, feedUrl: feedUrl);
+  }
+
+  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+    if (!await confirmDelete(context, title: '刪除「${episode.title}」的下載？', message: '之後播放會用網路串流。', action: '刪除')) return;
+    await ref.read(podcastDownloadsProvider).delete(episode.uri);
+    if (context.mounted) toast(context, '已刪除下載');
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final d = ref.read(podcastDownloadsProvider);
+    final state = d.stateOf(episode.uri);
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    final accent = AppTheme.accent(context);
+    final db = ref.read(dbProvider);
+    final progress = d.progressOf(episode.uri);
+    final Widget button = switch (state) {
+      EpisodeDownload.none => IconButton(
+          tooltip: '下載',
+          icon: const Icon(Icons.download_for_offline_outlined),
+          onPressed: () => _download(context, ref),
+        ),
+      EpisodeDownload.queued => IconButton(
+          tooltip: '等待下載（點一下取消）',
+          icon: Icon(Icons.schedule, color: accent),
+          onPressed: () => d.cancel(episode.uri),
+        ),
+      EpisodeDownload.running => IconButton(
+          tooltip: '下載中（點一下取消）',
+          onPressed: () => d.cancel(episode.uri),
+          icon: SizedBox(
+            width: 24,
+            height: 24,
+            child: Stack(alignment: Alignment.center, children: [
+              CircularProgressIndicator(value: progress > 0 ? progress : null, strokeWidth: 2.5, color: accent),
+              Icon(Icons.stop_rounded, size: 14, color: accent),
+            ]),
+          ),
+        ),
+      EpisodeDownload.done => IconButton(
+          tooltip: '已下載（點一下刪除）',
+          icon: Icon(Icons.download_done, color: accent),
+          onPressed: () => _delete(context, ref),
+        ),
+    };
+    return ListTile(
+      title: Text(episode.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(subtitle, style: TextStyle(color: muted)),
+        if (heard != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: LinearProgressIndicator(value: heard, minHeight: 3, color: accent, backgroundColor: accent.withValues(alpha: 0.2)),
+            ),
+          ),
+      ]),
+      onTap: onPlay,
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        button,
+        PopupMenuButton<String>(
+          tooltip: '更多',
+          onSelected: (v) async {
+            switch (v) {
+              case 'queue':
+                await ref.read(audioHandlerProvider).enqueue([episode]);
+                if (context.mounted) toast(context, '已加入佇列');
+              case 'download':
+                await _download(context, ref);
+              case 'cancel':
+                await d.cancel(episode.uri);
+              case 'delete':
+                if (context.mounted) await _delete(context, ref);
+              case 'heard':
+                await db.savePodcastProgress(episode.uri, Duration.zero, episode.duration, finished: true);
+              case 'unheard':
+                await db.clearPodcastProgress(episode.uri);
+              case 'notes':
+                if (!context.mounted) return;
+                await showDialog<void>(
+                  context: context,
+                  useRootNavigator: true,
+                  builder: (c) => AlertDialog(
+                    title: Text(episode.title),
+                    content: SizedBox(width: 480, child: SingleChildScrollView(child: SelectableText(notes ?? ''))),
+                    actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('關閉'))],
+                  ),
+                );
+            }
+          },
+          itemBuilder: (_) => [
+            const PopupMenuItem(value: 'queue', child: Text('加入佇列')),
+            switch (state) {
+              EpisodeDownload.none => const PopupMenuItem(value: 'download', child: Text('下載')),
+              EpisodeDownload.done => const PopupMenuItem(value: 'delete', child: Text('刪除下載')),
+              _ => const PopupMenuItem(value: 'cancel', child: Text('取消下載')),
+            },
+            finished ? const PopupMenuItem(value: 'unheard', child: Text('標記為未聽')) : const PopupMenuItem(value: 'heard', child: Text('標記為已聽')),
+            if (notes != null && notes!.isNotEmpty) const PopupMenuItem(value: 'notes', child: Text('單集介紹')),
+          ],
+        ),
+      ]),
     );
   }
 }

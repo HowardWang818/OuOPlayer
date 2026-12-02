@@ -85,6 +85,8 @@ Future<void> main(List<String> args) async {
   // 1.24.0: each list's own queue; a play without a screen takes the other
   // devices' queues first.
   container.read(listQueuesProvider);
+  // 1.25.0: episodes kept here play from their files; new ones come by themselves.
+  container.read(podcastDownloadsProvider).start();
   handler.beforePlay = (cancelled, deadline) => container.read(syncProvider.notifier).beforePlay(cancelled, deadline);
 
   // Android Auto browsing; podcast episodes come from their feeds.
