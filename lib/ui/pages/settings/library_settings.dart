@@ -8,7 +8,6 @@ import 'package:path/path.dart' as p;
 import '../../../data/models/track.dart';
 import '../../../providers/providers.dart';
 import '../../../services/cover_finder.dart';
-import '../../../services/file_trash.dart';
 import '../../../services/missing_files.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/track_tile.dart' show removalLines;
@@ -102,15 +101,6 @@ class LibrarySettingsPage extends ConsumerWidget {
         onTap: () => checkMissingFiles(context, ref, manual: true),
       ),
       if (Platform.isAndroid) const ManageMediaTile(),
-      SettingSwitch(
-        secondary: const Icon(Icons.delete_forever_outlined),
-        title: const Text('刪除檔案時直接永久刪除'),
-        subtitle: Text(s.deletePermanently
-            ? '已開啟：刪除的檔案無法還原。不是 OuOPlayer 下載的檔案，系統會再請你確認一次'
-            : '關閉時，刪除的檔案會移到$trashName，可以還原'),
-        value: s.deletePermanently,
-        onChanged: n.setDeletePermanently,
-      ),
       if (s.homeHidden.isNotEmpty)
         SettingTile(
           action: '還原',

@@ -430,11 +430,6 @@ class CollectionPage extends ConsumerWidget {
                   );
                 },
               ),
-              IconButton(
-                tooltip: '加入播放清單',
-                icon: const Icon(Icons.playlist_add),
-                onPressed: tracks.isEmpty ? null : () => showAddToPlaylist(context, ref, tracks),
-              ),
               if (kind == CollectionKind.playlist)
                 IconButton(
                   tooltip: '從本地音樂加入',

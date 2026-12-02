@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../providers/providers.dart';
 import '../../../providers/sync_provider.dart';
 import '../../widgets/dialogs.dart';
-import '../../widgets/power_tile.dart';
 import 'section_page.dart';
 import 'sync_log_page.dart';
 
@@ -133,7 +132,6 @@ class _SyncSettingsPageState extends ConsumerState<SyncSettingsPage> {
           enabled: !sync.running,
           onTap: n.run,
         ),
-        if (Platform.isAndroid) const PowerTile(),
         settingsSubheader(context, '同步的播放清單'),
         SettingCheck(
           secondary: const Icon(Icons.favorite),

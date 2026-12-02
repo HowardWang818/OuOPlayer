@@ -1,14 +1,8 @@
-import 'dart:async';
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../providers/providers.dart';
-import '../../../services/desktop_tray.dart';
-import '../../../services/discord_presence.dart' show DiscordPresenceOn, discordPresenceOnProvider;
 import '../../../services/equalizer.dart';
-import '../../../services/podcast_downloads.dart';
 import '../../../services/sleep_timer.dart';
 import '../../widgets/sleep_timer_sheet.dart';
 import '../equalizer_page.dart';
@@ -23,30 +17,6 @@ class PlaybackSettingsPage extends ConsumerWidget {
     final s = ref.watch(settingsProvider);
     final n = ref.read(settingsProvider.notifier);
     return SettingsSectionPage(title: '播放', children: [
-      if (Platform.isWindows) ...[
-        _DbSwitch(
-          keyName: 'close_to_tray',
-          icon: Icons.minimize,
-          title: '關閉視窗時縮到系統匣繼續播放',
-          subtitle: '開啟後按 ✕ 會縮到右下角系統匣，音樂繼續播；要結束請在系統匣圖示按右鍵 → 結束。關閉時按 ✕ 就是結束',
-          onChanged: DesktopTray.setEnabled,
-        ),
-        const _DbSwitch(
-          keyName: 'start_with_windows',
-          icon: Icons.power_settings_new,
-          title: '開機時自動啟動',
-          subtitle: '登入 Windows 時打開 OuOPlayer（系統匣選項開著時，直接縮在系統匣）',
-          onChanged: DesktopTray.setStartWithWindows,
-        ),
-        if (DiscordPresenceOn.offered)
-          SettingSwitch(
-            secondary: const Icon(Icons.headset_outlined),
-            title: const Text('在 Discord 顯示正在聽的歌'),
-            subtitle: const Text('Discord 開著時顯示歌名、歌手和進度，暫停時不顯示'),
-            value: ref.watch(discordPresenceOnProvider),
-            onChanged: ref.read(discordPresenceOnProvider.notifier).set,
-          ),
-      ],
       SettingTile(
         action: '開啟',
         leading: const Icon(Icons.graphic_eq),
@@ -98,25 +68,6 @@ class PlaybackSettingsPage extends ConsumerWidget {
         value: s.unplayedFirst,
         onChanged: n.setUnplayedFirst,
       ),
-      _DbSwitch(
-        keyName: PodcastDownloads.autoDownloadKey,
-        icon: Icons.download_for_offline_outlined,
-        title: '自動下載 Podcast 新集數',
-        subtitle: '訂閱的節目有新集數時下載（手機只在 Wi-Fi）',
-        onChanged: (v) async {
-          if (v) unawaited(ref.read(podcastDownloadsProvider).downloadNew());
-        },
-      ),
-      _DbSwitch(
-        keyName: PodcastDownloads.autoDeleteKey,
-        icon: Icons.auto_delete_outlined,
-        title: '聽完的 Podcast 自動刪除下載',
-        subtitle: '聽完 24 小時後刪除下載的單集',
-        on: true,
-        onChanged: (v) async {
-          if (v) unawaited(ref.read(podcastDownloadsProvider).cleanUp());
-        },
-      ),
       SettingSwitch(
         secondary: const Icon(Icons.all_inclusive),
         title: const Text('佇列播完後繼續加歌曲'),
@@ -133,45 +84,4 @@ class PlaybackSettingsPage extends ConsumerWidget {
       ),
     ]);
   }
-}
-
-/// A switch kept straight in the settings table (Windows window options).
-class _DbSwitch extends ConsumerStatefulWidget {
-  const _DbSwitch({required this.keyName, required this.icon, required this.title, required this.subtitle, required this.onChanged, this.on = false});
-  final String keyName;
-
-  /// When nothing was chosen yet.
-  final bool on;
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Future<void> Function(bool) onChanged;
-
-  @override
-  ConsumerState<_DbSwitch> createState() => _DbSwitchState();
-}
-
-class _DbSwitchState extends ConsumerState<_DbSwitch> {
-  bool _on = false;
-
-  @override
-  void initState() {
-    super.initState();
-    ref.read(dbProvider).allSettings().then((s) {
-      if (mounted) setState(() => _on = s[widget.keyName] == null ? widget.on : s[widget.keyName] == 'true');
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => SettingSwitch(
-        secondary: Icon(widget.icon),
-        title: Text(widget.title),
-        subtitle: Text(widget.subtitle),
-        value: _on,
-        onChanged: (v) async {
-          setState(() => _on = v);
-          await ref.read(dbProvider).setSetting(widget.keyName, '$v');
-          await widget.onChanged(v);
-        },
-      );
 }

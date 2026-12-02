@@ -290,12 +290,22 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   /// Within this much of the end an episode counts as finished.
   static const podcastFinishedMargin = Duration(seconds: 30);
 
+  /// 1.25.1: an episode already finished stays finished until more than this
+  /// of it is played again.
+  static const podcastReplayMargin = Duration(minutes: 1);
+
+  /// Whether [_podcastTrack] was finished when it started.
+  bool _podcastWasDone = false;
+
   Future<void> _savePodcast({bool? finished, bool notify = true}) async {
     final t = _podcastTrack;
     if (t == null) return;
     final pos = _podcastPos;
     final dur = _podcastDur ?? t.duration;
-    final done = finished ?? (dur != null && dur > Duration.zero && pos >= dur - podcastFinishedMargin);
+    final done = finished ??
+        ((dur != null && dur > Duration.zero && pos >= dur - podcastFinishedMargin) ||
+            (_podcastWasDone && pos <= podcastReplayMargin));
+    if (done) _podcastWasDone = true;
     await _db.savePodcastProgress(t.uri, done ? Duration.zero : pos, dur, finished: done, notify: notify);
   }
 
@@ -308,7 +318,9 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     _podcastTrack = t;
     _podcastPos = Duration.zero;
     _podcastDur = t.duration;
+    _podcastWasDone = false;
     final saved = (await _db.podcastProgress())[t.uri];
+    _podcastWasDone = saved?.finished ?? false;
     if (saved != null && !saved.finished && saved.position > const Duration(seconds: 10) && player.currentIndex == index) {
       _podcastPos = saved.position;
       _podcastDur = saved.duration ?? _podcastDur;
@@ -517,7 +529,9 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   /// A finished preview gives the queue before it back, paused.
   Future<void> _onQueueEnd() async {
     if (_before != null) return _endPreview();
-    if (continueAfterQueue && !_previewOnly) {
+    // 1.25.1: a queue with episodes is not played round again; it stops.
+    final episodes = _tracks.any((t) => t.source == TrackSource.podcast);
+    if (continueAfterQueue && !_previewOnly && !episodes) {
       // 1.24.0 繼續加歌曲: the same list (or songs) once more, shuffled again
       // when shuffle is on, else in their order.
       final source = queueSource;
@@ -1565,6 +1579,9 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     final i = player.currentIndex;
     if (d == null || i == null || !player.playing || _loadingQueue || _previewing) return;
     if (d - pos > nearEnd || _nearEndOf == i) return;
+    // 1.25.1: not before the change of song is taken in — the last song's
+    // position can still come after the index has moved on.
+    if (i >= _tracks.length || !identical(_tracks[i], _currentListenedTrack)) return;
     _nearEndOf = i;
     onNearEnd?.call();
   }

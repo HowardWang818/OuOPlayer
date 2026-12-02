@@ -11,7 +11,7 @@ import 'v0120_test.dart' show openDb;
 void main() {
   test('不受省電限制 asks Android to take the app off battery optimisation', () {
     expect(File('android/app/src/main/AndroidManifest.xml').readAsStringSync(), contains('REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'));
-    expect(File('lib/ui/pages/settings/sync_settings.dart').readAsStringSync(), contains('const PowerTile()'));
+    expect(File('lib/ui/pages/settings/general_settings.dart').readAsStringSync(), contains('const PowerTile()'));
   });
 
   test('the playlist download button is in the theme colour while songs are missing', () {

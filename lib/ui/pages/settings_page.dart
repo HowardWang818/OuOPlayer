@@ -16,6 +16,7 @@ import 'settings/about_settings.dart';
 import 'settings/appearance_settings.dart';
 import 'settings/devices_settings.dart';
 import 'settings/download_settings.dart';
+import 'settings/general_settings.dart';
 import 'settings/history_settings.dart';
 import 'settings/library_settings.dart';
 import 'settings/lyrics_settings.dart';
@@ -52,9 +53,15 @@ Future<void> rescanLibrary(BuildContext context, WidgetRef ref) async {
 
 /// The categories of 設定 (the settings are inside each one).
 List<({IconData icon, String title, String subtitle, Widget page})> get _sections => [
-      (icon: Icons.library_music_outlined, title: '音樂庫', subtitle: '音樂資料夾、掃描、檢查已不存在的歌曲、刪除方式、封面與歌手圖片', page: const LibrarySettingsPage()),
+      (
+        icon: Icons.tune,
+        title: '一般',
+        subtitle: Platform.isWindows ? '系統匣、開機啟動、Discord 狀態、刪除方式' : '省電限制、刪除方式',
+        page: const GeneralSettingsPage()
+      ),
+      (icon: Icons.library_music_outlined, title: '音樂庫', subtitle: '音樂資料夾、掃描、檢查已不存在的歌曲、封面與歌手圖片', page: const LibrarySettingsPage()),
       (icon: Icons.play_circle_outline, title: '播放', subtitle: '等化器、淡入淡出、音量標準化、睡眠計時器', page: const PlaybackSettingsPage()),
-      (icon: Icons.podcasts, title: 'Podcast', subtitle: '播放速度、跳過靜音、快轉秒數', page: const PodcastSettingsPage()),
+      (icon: Icons.podcasts, title: 'Podcast', subtitle: '播放速度、跳過靜音、快轉秒數、自動下載、自動刪除下載', page: const PodcastSettingsPage()),
       (
         icon: Icons.lyrics_outlined,
         title: '歌詞',
