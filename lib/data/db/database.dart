@@ -829,6 +829,31 @@ class AppDatabase {
     };
   }
 
+  /// 標記為未聽 (1.26.0): kept as a row from the start, so the mark goes to
+  /// the other devices too (a row taken away came back with the next sync).
+  Future<void> markPodcastUnheard(Iterable<String> uris) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final batch = db.batch();
+    for (final uri in uris) {
+      batch.insert('podcast_progress', {'uri': uri, 'position_ms': 0, 'duration_ms': null, 'finished': 0, 'updated_at': now},
+          conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+    await batch.commit(noResult: true);
+    _notify();
+  }
+
+  /// 標記為已聽, for several episodes at once.
+  Future<void> markPodcastHeard(Iterable<Track> episodes) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final batch = db.batch();
+    for (final e in episodes) {
+      batch.insert('podcast_progress', {'uri': e.uri, 'position_ms': 0, 'duration_ms': e.duration?.inMilliseconds, 'finished': 1, 'updated_at': now},
+          conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+    await batch.commit(noResult: true);
+    _notify();
+  }
+
   Future<void> clearPodcastProgress(String uri) async {
     await db.delete('podcast_progress', where: 'uri = ?', whereArgs: [uri]);
     _notify();

@@ -175,6 +175,20 @@ final downloadNotificationProvider = Provider<void>((ref) {
   channel.invokeMethod<String>('initialAction').then(handle).catchError((_) {});
 });
 
+/// The message for one finished download, and whether it offers 「更改」
+/// (the playlists a song goes into). 1.25.2: a podcast episode is not a song
+/// in the library, so it has no playlists to change.
+(String, bool) downloadDoneMessage(DownloadTask t) {
+  if (t.saveTo != null) return ('已下載「${t.title}」', false);
+  if (t.playlist || t.isGroup) return (t.playlistName == null ? '已下載「${t.title}」' : '已下載「${t.playlistName}」', false);
+  final where = t.like
+      ? '，已加入已按讚的歌曲'
+      : t.playlistName != null && t.playlistId != null
+          ? '，已加入「${t.playlistName}」${t.alsoInto.isEmpty ? '' : '等 ${t.alsoInto.length + 1} 個播放清單'}'
+          : '';
+  return ('已下載「${t.title}」$where', true);
+}
+
 /// Downloads finished (1.20.9): one message at the top once nothing is
 /// downloading any more. A single song says where it went, with 「更改」.
 final downloadDoneToastProvider = Provider<void>((ref) {
@@ -201,16 +215,12 @@ final downloadDoneToastProvider = Provider<void>((ref) {
       return;
     }
     final t = done.single;
-    if (t.playlist || t.isGroup) {
-      toast(ctx, t.playlistName == null ? '已下載「${t.title}」' : '已下載「${t.playlistName}」');
-      return;
+    final (text, change) = downloadDoneMessage(t);
+    if (change) {
+      toast(ctx, text, action: '更改', onAction: () => changeDownloadPlaylistsLater(t));
+    } else {
+      toast(ctx, text);
     }
-    final where = t.like
-        ? '，已加入已按讚的歌曲'
-        : t.playlistName != null && t.playlistId != null
-            ? '，已加入「${t.playlistName}」${t.alsoInto.isEmpty ? '' : '等 ${t.alsoInto.length + 1} 個播放清單'}'
-            : '';
-    toast(ctx, '已下載「${t.title}」$where', action: '更改', onAction: () => changeDownloadPlaylistsLater(t));
   });
   ref.onDispose(sub.cancel);
 });

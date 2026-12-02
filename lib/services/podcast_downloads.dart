@@ -89,6 +89,40 @@ class PodcastDownloads {
       };
   }
 
+  /// 1.26.0 全部下載: of [episodes], the ones not here nor on their way;
+  /// with [unheardOnly], only those not finished ([finished] holds the
+  /// finished ones' addresses).
+  List<Track> missing(List<Track> episodes, {bool unheardOnly = false, Set<String> finished = const {}}) => [
+        for (final e in episodes)
+          if (stateOf(e.uri) == EpisodeDownload.none && !(unheardOnly && finished.contains(e.uri))) e
+      ];
+
+  /// Downloads all of [episodes] (those already here or on their way are
+  /// left). Returns how many were started.
+  Future<int> downloadAll(List<Track> episodes, {String? feedUrl}) async {
+    await ready;
+    var started = 0;
+    for (final e in episodes) {
+      if (stateOf(e.uri) != EpisodeDownload.none) continue;
+      await download(e, feedUrl: feedUrl);
+      started++;
+    }
+    return started;
+  }
+
+  /// Removes the downloads of [uris] (the episodes stay). Returns how many
+  /// files went.
+  Future<int> deleteAll(Iterable<String> uris) async {
+    await ready;
+    var gone = 0;
+    for (final uri in uris.toList()) {
+      if (!files.containsKey(uri)) continue;
+      await delete(uri);
+      gone++;
+    }
+    return gone;
+  }
+
   Future<void> cancel(String uri) async {
     final t = _task(uri);
     if (t != null) await downloads.cancel(t);
