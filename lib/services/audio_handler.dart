@@ -427,6 +427,10 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     });
   }
 
+  /// When the current song became the current one here (1.26.1: a song
+  /// picked up in the middle gets its 音量平衡 gain at once).
+  DateTime? trackSince;
+
   /// Called when the current index may have changed; acts only on a real track change.
   void _onTrackIndex(int? i, {bool record = true}) {
     if (i == null || i >= _tracks.length) return;
@@ -438,6 +442,7 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     final tag = i < sequence.length ? sequence[i].tag : null;
     if (tag is! MediaItem || tag.id != t.uri) return;
     _currentListenedTrack = t;
+    trackSince = DateTime.now();
     _lyricLine = null;
     // A queued song that has come up (or been skipped past) is just part of the list now.
     for (var j = 0; j <= i; j++) {

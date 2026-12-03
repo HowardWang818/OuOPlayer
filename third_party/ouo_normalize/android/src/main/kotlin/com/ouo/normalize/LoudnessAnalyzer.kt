@@ -1,4 +1,4 @@
-package com.ouo.ouoplayer
+package com.ouo.normalize
 
 import android.media.AudioFormat
 import android.media.MediaCodec

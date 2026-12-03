@@ -1,0 +1,19 @@
+name: ouo_normalize
+description: OuOPlayer's volume normalization and loudness measuring on Android. A plugin, so it also works when only the media service started the app (in the car, from headphones).
+version: 1.0.0
+publish_to: 'none'
+
+environment:
+  sdk: ^3.6.0
+  flutter: '>=3.24.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.ouo.normalize
+        pluginClass: OuoNormalizePlugin

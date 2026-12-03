@@ -132,6 +132,16 @@ class _GainRamp {
   }
 }
 
+/// Whether a gain arriving now applies at once rather than gliding in: in
+/// the first seconds of a song (its loudness may be looked up a moment after
+/// it began), and (1.26.1) in the first seconds after a song was picked up
+/// in the middle, as when the car carries on with one not played to the end
+/// (it used to glide in there, so its start sounded wrong).
+bool gainAtOnce(Duration position, DateTime? since, DateTime now) =>
+    position < atOnceFor || since == null || now.difference(since) < atOnceFor;
+
+const atOnceFor = Duration(seconds: 3);
+
 /// How slowly a song found quieter mid-song is raised (1.20.14): before,
 /// it stayed quiet until its next play.
 const raiseTime = Duration(seconds: 5);
@@ -161,10 +171,8 @@ final volumeNormalizationProvider = Provider<void>((ref) {
   final level = ref.watch(settingsProvider.select((s) => s.normalizeLevel));
   final gain = ref.watch(songGainProvider);
   // A new song's gain applies at once; one measured mid-song glides in.
-  final position = ref.read(audioHandlerProvider).player.position;
-  // The first seconds of a song still count as its start (its loudness may
-  // be looked up a moment after it began).
-  final instant = position < const Duration(seconds: 3);
+  final playing = ref.read(audioHandlerProvider);
+  final instant = gainAtOnce(playing.player.position, playing.trackSince, DateTime.now());
   // In the middle of a song, a song measured late as quiet is raised slowly
   // ([raiseTime]), never with a sudden blast.
   final handler = ref.read(audioHandlerProvider);

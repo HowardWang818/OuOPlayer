@@ -1,10 +1,10 @@
-package com.ouo.ouoplayer
+package com.ouo.normalize
 
 import android.media.audiofx.DynamicsProcessing
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
@@ -16,16 +16,26 @@ import java.util.concurrent.Executors
  * parts (the compressor used before v1.5.0 flattened them).
  *
  * Also measures songs ([LoudnessAnalyzer]) on a background thread.
+ *
+ * 1.26.1: a plugin (was set up by MainActivity), so it also works when only
+ * the media service started the app: in the car, from headphones or the
+ * widget, with no screen opened.
  */
-class NormalizerPlugin(messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
-    private val method = MethodChannel(messenger, "ouo/normalize")
+class OuoNormalizePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
+    private var method: MethodChannel? = null
     private var effect: DynamicsProcessing? = null
     private var sessionId = 0
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
-    init {
-        method.setMethodCallHandler(this)
+    override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        method = MethodChannel(binding.binaryMessenger, "ouo/normalize").also { it.setMethodCallHandler(this) }
+    }
+
+    override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        method?.setMethodCallHandler(null)
+        method = null
+        release()
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {

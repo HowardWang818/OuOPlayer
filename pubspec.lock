@@ -605,6 +605,13 @@ packages:
       relative: true
     source: path
     version: "1.0.0"
+  ouo_normalize:
+    dependency: "direct main"
+    description:
+      path: "third_party/ouo_normalize"
+      relative: true
+    source: path
+    version: "1.0.0"
   package_config:
     dependency: transitive
     description:

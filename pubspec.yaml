@@ -1,7 +1,7 @@
 name: ouoplayer
 description: "OuOPlayer - a music player for Android and Windows, with playlist sync."
 publish_to: 'none'
-version: 1.26.0+130
+version: 1.26.1+131
 
 environment:
   sdk: ^3.6.0
@@ -40,6 +40,8 @@ dependencies:
   # Wi-Fi or mobile data, also when only the media service started the app.
   ouo_network:
     path: third_party/ouo_network
+  ouo_normalize:
+    path: third_party/ouo_normalize
 
 dependency_overrides:
   # Patched copy that lets us set mpv's audio filter (volume normalization on Windows).
