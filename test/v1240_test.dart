@@ -239,7 +239,7 @@ void main() {
       expect(s.order, shuffled);
     });
 
-    test('隨機：一直亮著；按掉不改佇列；再按回馬上重新打亂從新的第一首', () async {
+    test('隨機：一直亮著；按掉時這首繼續、後面照清單順序、前面沒播的接在最後（1.27.0）；再按回馬上重新打亂從新的第一首', () async {
       final s = await one();
       await s.big();
       await s.next(2);
@@ -253,7 +253,15 @@ void main() {
       final at = s.title;
       await s.shuffle();
       expect(s.q.shuffledOf(s.key), isFalse);
-      expect(s.order, first, reason: 'turning it off leaves the queue');
+      // 1.27.0: the two played and this one stay; after it the list's
+      // songs that follow it, in the list's order, minus the ones played.
+      final played = first.take(3).toList();
+      final i = titles.indexOf(at!);
+      expect(s.order, [
+        ...played,
+        for (final t in titles.skip(i + 1)) if (!played.contains(t)) t,
+        for (final t in titles.take(i)) if (!played.contains(t)) t,
+      ]);
       expect(s.title, at);
       // Another list and back: still off; on again shuffles anew.
       await s.shuffle();
@@ -284,7 +292,9 @@ void main() {
       await s.h.toggleShuffle();
       await Side.settleUi();
       expect(s.q.shuffledOf(s.key), isFalse);
-      expect(s.order, order);
+      // 1.27.0: the song goes on, after it the list in its order.
+      final i = titles.indexOf(order.first);
+      expect(s.order, [order.first, ...titles.skip(i + 1), ...titles.take(i)]);
     });
 
     test('播完：同一個清單再一輪（照順序從第一首）', () async {

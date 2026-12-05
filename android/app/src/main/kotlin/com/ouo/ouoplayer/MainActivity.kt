@@ -7,7 +7,6 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : AudioServiceActivity() {
     private var ytDlp: YtDlpPlugin? = null
-    private var bluetooth: BluetoothPlugin? = null
     private var trash: TrashPlugin? = null
     private var backupTree: BackupTreePlugin? = null
     private var downloads: DownloadNotifierPlugin? = null
@@ -22,13 +21,11 @@ class MainActivity : AudioServiceActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         ytDlp = YtDlpPlugin(applicationContext, messenger)
-        bluetooth = BluetoothPlugin(applicationContext, messenger)
         trash = TrashPlugin(applicationContext, messenger).also { it.activity = this }
         backupTree = BackupTreePlugin(applicationContext, messenger).also { it.activity = this }
         widget = PlayerWidgetPlugin(applicationContext, messenger)
         UpdatePlugin(applicationContext, messenger)
         IconPlugin(applicationContext, messenger)
-        CarConnectionPlugin(applicationContext, messenger)
         shortcuts = ShortcutsPlugin(applicationContext, messenger).also {
             it.pending = intent?.getStringExtra(ShortcutsPlugin.EXTRA)
         }
@@ -36,7 +33,9 @@ class MainActivity : AudioServiceActivity() {
         downloads = DownloadNotifierPlugin(applicationContext, messenger).also {
             it.pendingAction = intent?.getStringExtra(DownloadForegroundService.EXTRA_OPEN)
         }
-        // "ouo/normalize" is third_party/ouo_normalize's (1.26.1), for the same reason.
+        // "ouo/normalize" is third_party/ouo_normalize's (1.26.1), "ouo/bluetooth"
+        // and "ouo/car" are third_party/ouo_bluetooth's and ouo_car's (1.27.0),
+        // for the same reason.
         // "ouo/network" is third_party/ouo_network's: it has to answer without
         // this activity too (the media service can start the app).
         // 回報問題: the phone model and Android version for the report.
@@ -161,7 +160,6 @@ class MainActivity : AudioServiceActivity() {
         if (intent?.action == Intent.ACTION_SEND) intent.getStringExtra(Intent.EXTRA_TEXT) else null
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        bluetooth?.dispose()
         trash?.activity = null
         backupTree?.activity = null
         super.cleanUpFlutterEngine(flutterEngine)

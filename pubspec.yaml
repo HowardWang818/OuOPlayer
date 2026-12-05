@@ -1,7 +1,7 @@
 name: ouoplayer
 description: "OuOPlayer - a music player for Android and Windows, with playlist sync."
 publish_to: 'none'
-version: 1.26.1+131
+version: 1.27.0+132
 
 environment:
   sdk: ^3.6.0
@@ -42,6 +42,10 @@ dependencies:
     path: third_party/ouo_network
   ouo_normalize:
     path: third_party/ouo_normalize
+  ouo_bluetooth:
+    path: third_party/ouo_bluetooth
+  ouo_car:
+    path: third_party/ouo_car
 
 dependency_overrides:
   # Patched copy that lets us set mpv's audio filter (volume normalization on Windows).

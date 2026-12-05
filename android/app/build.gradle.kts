@@ -78,8 +78,6 @@ dependencies {
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
     // Its unzip and settings helpers, for unpacking the parts fetched on first use.
     implementation("io.github.junkfood02.youtubedl-android:common:0.18.1")
-    // Knowing when Android Auto is connected (lyrics in the car).
-    implementation("androidx.car.app:app:1.4.0")
 }
 
 kotlin {

@@ -118,7 +118,17 @@ class SyncEngine implements SyncHooks {
 
   String _newId() => List.generate(14, (_) => _random.nextInt(36).toRadixString(36)).join();
 
-  static Map<String, Object?> ref(Track t) => {'t': t.title, 'a': t.artist, 'al': t.album, 'ms': t.durationMs};
+  /// A list entry's song. 1.27.0: a podcast episode also carries its address
+  /// ('p') and picture, so the other device takes it in as the episode (and
+  /// downloads it) instead of a missing song.
+  static Map<String, Object?> ref(Track t) => {
+        't': t.title,
+        'a': t.artist,
+        'al': t.album,
+        'ms': t.durationMs,
+        if (t.source == TrackSource.podcast) 'p': t.uri,
+        if (t.source == TrackSource.podcast && t.art != null) 'art': t.art,
+      };
 
   // ---------- local state ----------
 
@@ -1151,12 +1161,32 @@ class _Resolver {
     return same.firstOrNull ?? like;
   }
 
+  /// A podcast episode of a synced list (1.27.0): kept as the episode (out
+  /// of the library, played from its download once it is here).
+  Future<Track> _episode(String uri, Map song) async {
+    final had = (await db.db.query('tracks', where: 'id = ?', whereArgs: [uri])).firstOrNull;
+    if (had != null) return Track.fromMap(had);
+    final t = Track.fromUrl(uri,
+        title: '${song['t'] ?? ''}',
+        artist: song['a'] as String?,
+        album: song['al'] as String?,
+        art: song['art'] as String?,
+        durationMs: song['ms'] as int?,
+        source: TrackSource.podcast);
+    await db.db.insert('tracks', t.toMap(), conflictAlgorithm: ConflictAlgorithm.ignore);
+    return t;
+  }
+
   Track? real(Map song) {
+    // An episode is never sent between devices (each downloads it).
+    if (song['p'] != null) return null;
     final t = _find(song);
     return t != null && !t.isRemote && File(t.uri).existsSync() ? t : null;
   }
 
   Future<Track> resolve(Map song) async {
+    final episode = song['p'];
+    if (episode is String && episode.isNotEmpty) return _episode(episode, song);
     final found = _find(song);
     if (found != null) return found;
     final key = songKey('${song['t']}', '${song['a']}');

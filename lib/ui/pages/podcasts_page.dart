@@ -157,6 +157,41 @@ class _PodcastListState extends ConsumerState<PodcastList> {
   }
 }
 
+/// 1.27.0: the playlists holding [uris] (episodes added from their page).
+Future<Map<int, String>> playlistsHolding(WidgetRef ref, Set<String> uris) async {
+  final db = ref.read(dbProvider);
+  final members = await db.playlistMembers(uris);
+  if (members.isEmpty) return const {};
+  final names = {for (final p in await db.playlists()) p.id: p.name};
+  return {for (final id in members.keys) id: names[id] ?? ''};
+}
+
+/// Deleting downloads: the message, telling the playlists they leave too.
+String deleteDownloadMessage(Map<int, String> lists) =>
+    lists.isEmpty ? '之後播放會用網路串流。' : '之後播放會用網路串流，並一起從${lists.values.map((n) => '「$n」').join('')}移除。';
+
+/// The downloads of [uris] go, and they leave the playlists that held them.
+Future<int> deleteDownloads(WidgetRef ref, Set<String> uris, Map<int, String> lists) async {
+  final n = await ref.read(podcastDownloadsProvider).deleteAll(uris);
+  for (final id in lists.keys) {
+    await ref.read(dbProvider).removeTracksFromPlaylist(id, uris);
+  }
+  return n;
+}
+
+/// 加入播放清單 for episodes: only downloaded ones (a playlist plays them
+/// offline).
+Future<void> addEpisodesToPlaylist(BuildContext context, WidgetRef ref, List<Track> episodes) async {
+  final d = ref.read(podcastDownloadsProvider);
+  final here = [for (final e in episodes) if (d.stateOf(e.uri) == EpisodeDownload.done) e];
+  if (here.isEmpty) {
+    toast(context, episodes.length == 1 ? '下載後才能加入播放清單' : '選取的單集都還沒下載');
+    return;
+  }
+  final left = episodes.length - here.length;
+  await showAddToPlaylist(context, ref, here, note: left == 0 ? null : '$left 集還沒下載');
+}
+
 /// The episode list's filter.
 enum EpisodeFilter {
   all('全部'),
@@ -262,8 +297,10 @@ class _PodcastEpisodesPageState extends ConsumerState<PodcastEpisodesPage> {
           toast(context, '選取的單集沒有下載');
           return;
         }
-        if (!await confirmDelete(context, title: '刪除 ${here.length} 集的下載？', message: '之後播放會用網路串流。', action: '刪除') || !mounted) return;
-        final n = await d.deleteAll(here);
+        final lists = await playlistsHolding(ref, here.toSet());
+        if (!mounted) return;
+        if (!await confirmDelete(context, title: '刪除 ${here.length} 集的下載？', message: deleteDownloadMessage(lists), action: '刪除') || !mounted) return;
+        final n = await deleteDownloads(ref, here.toSet(), lists);
         if (mounted) toast(context, '已刪除 $n 集的下載');
       case 'heard':
         await db.markPodcastHeard(selected);
@@ -274,6 +311,8 @@ class _PodcastEpisodesPageState extends ConsumerState<PodcastEpisodesPage> {
       case 'queue':
         await ref.read(audioHandlerProvider).enqueue(selected);
         if (mounted) toast(context, '已加入佇列：${selected.length} 集');
+      case 'playlist':
+        await addEpisodesToPlaylist(context, ref, selected);
     }
     if (mounted) setState(_selected.clear);
   }
@@ -295,6 +334,7 @@ class _PodcastEpisodesPageState extends ConsumerState<PodcastEpisodesPage> {
           tooltip: '更多',
           onSelected: (v) => _act(v, selected),
           itemBuilder: (_) => const [
+            PopupMenuItem(value: 'playlist', child: Text('加入播放清單')),
             PopupMenuItem(value: 'delete', child: Text('刪除下載')),
             PopupMenuItem(value: 'heard', child: Text('標記為已聽')),
             PopupMenuItem(value: 'unheard', child: Text('標記為未聽')),
@@ -479,8 +519,10 @@ class EpisodeTile extends ConsumerWidget {
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
-    if (!await confirmDelete(context, title: '刪除「${episode.title}」的下載？', message: '之後播放會用網路串流。', action: '刪除')) return;
-    await ref.read(podcastDownloadsProvider).delete(episode.uri);
+    final lists = await playlistsHolding(ref, {episode.uri});
+    if (!context.mounted) return;
+    if (!await confirmDelete(context, title: '刪除「${episode.title}」的下載？', message: deleteDownloadMessage(lists), action: '刪除')) return;
+    await deleteDownloads(ref, {episode.uri}, lists);
     if (context.mounted) toast(context, '已刪除下載');
   }
 
@@ -551,6 +593,8 @@ class EpisodeTile extends ConsumerWidget {
               case 'queue':
                 await ref.read(audioHandlerProvider).enqueue([episode]);
                 if (context.mounted) toast(context, '已加入佇列');
+              case 'playlist':
+                if (context.mounted) await addEpisodesToPlaylist(context, ref, [episode]);
               case 'download':
                 await _download(context, ref);
               case 'cancel':
@@ -576,6 +620,7 @@ class EpisodeTile extends ConsumerWidget {
           },
           itemBuilder: (_) => [
             const PopupMenuItem(value: 'queue', child: Text('加入佇列')),
+            if (state == EpisodeDownload.done) const PopupMenuItem(value: 'playlist', child: Text('加入播放清單')),
             switch (state) {
               EpisodeDownload.none => const PopupMenuItem(value: 'download', child: Text('下載')),
               EpisodeDownload.done => const PopupMenuItem(value: 'delete', child: Text('刪除下載')),

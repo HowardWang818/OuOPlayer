@@ -131,6 +131,23 @@ ListQueue reconcile(ListQueue q, List<String> keys, {Random? random}) {
   return q.copyWith(order: order, index: min(index, max(0, order.length - 1)));
 }
 
+/// 1.27.0 shuffle off: the songs already played this round and the song
+/// it is at stay; after it come the list's songs that follow that song in
+/// the list's own order ([keys]), then the ones before it not played yet
+/// this round (from the top of the list), leaving out ones already played.
+List<String> inOrderFrom(List<String> order, int index, List<String> keys) {
+  final played = order.take(index).toList();
+  final cur = index >= 0 && index < order.length ? order[index] : null;
+  final at = cur == null ? -1 : keys.indexOf(cur);
+  final skip = {...played, if (cur != null) cur};
+  return [
+    ...played,
+    if (cur != null) cur,
+    for (final k in keys.skip(at + 1)) if (!skip.contains(k)) k,
+    for (final k in keys.take(max(0, at))) if (!skip.contains(k)) k,
+  ];
+}
+
 /// A new round of a list: shuffled from a random song, or in its own order.
 List<String> roundOf(List<String> keys, bool shuffled, Random random) => shuffled ? ([...keys]..shuffle(random)) : [...keys];
 
@@ -261,13 +278,23 @@ class ListQueues {
   }
 
   /// A song of the list tapped: from there, the queue's order as it is.
+  /// 1.27.0: with shuffle off, from there in the list's own order.
   Future<void> playFrom(String key, List<Track> shown, Track song) async {
-    final (q, byKey) = await _queueFor(key, shown);
+    var (q, byKey) = await _queueFor(key, shown);
+    if (!q.shuffled) {
+      final listed = entryKeys([for (final t in shown) if (t.fileExists) t]);
+      if (q.order.join('|') != listed.join('|')) {
+        q = q.copyWith(order: listed, at: _clock(), device: _me);
+        await _put(key, q);
+        onAction?.call(key);
+      }
+    }
     final keys = [for (final k in q.order) if (byKey.containsKey(k)) k];
     final mine = byKey.entries.where((e) => identical(e.value, song) || e.value.id == song.id).map((e) => e.key).toList();
     var at = keys.indexWhere(mine.contains);
     if (at < 0) at = 0;
-    if (isCurrent(key) && handler.queueTracks.length == keys.length) {
+    // The player already has this order: only a jump.
+    if (isCurrent(key) && handler.queueTracks.length == keys.length && keysLike(handler.queueTracks, keys).join('|') == keys.join('|')) {
       await handler.skipToQueueItem(at);
       return;
     }
@@ -275,12 +302,20 @@ class ListQueues {
   }
 
   /// The list's shuffle button: on → the whole list shuffled again, from its
-  /// new first song at once; off → only off (the queue stays as it is).
+  /// new first song at once; off → (1.27.0) the song goes on, and after it
+  /// the list in its own order ([inOrderFrom]).
   Future<void> toggleShuffle(String key, List<Track> shown) async {
     final (q, byKey) = await _queueFor(key, shown);
     if (q.shuffled) {
-      await _put(key, q.copyWith(shuffled: false, at: _clock(), device: _me));
-      if (isCurrent(key)) handler.markShuffled(false);
+      final current = isCurrent(key);
+      final base = current ? q.copyWith(order: keysLike(handler.queueTracks, q.order), index: handler.player.currentIndex ?? q.index) : q;
+      final listed = entryKeys([for (final t in shown) if (t.fileExists) t]);
+      final order = inOrderFrom(base.order, base.index, listed);
+      await _put(key, base.copyWith(order: order, shuffled: false, at: _clock(), device: _me));
+      if (current) {
+        handler.markShuffled(false);
+        await handler.replaceUpcoming([for (final k in order.skip(base.index + 1)) if (byKey[k] != null) byKey[k]!]);
+      }
       onAction?.call(key);
       return;
     }

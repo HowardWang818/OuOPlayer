@@ -1146,6 +1146,21 @@ class AppDatabase {
     _notify();
   }
 
+  /// 1.27.0: the episodes in playlists, as tracks (a synced list brings
+  /// them; this device downloads them).
+  Future<List<Track>> podcastTracksInPlaylists() async {
+    final rows = await db.rawQuery(
+        "SELECT DISTINCT t.* FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id WHERE t.source = 'podcast'");
+    return rows.map(Track.fromMap).toList();
+  }
+
+  /// 1.27.0: episodes in a playlist (kept by 聽完自動刪除).
+  Future<Set<String>> podcastsInPlaylists() async {
+    final rows = await db.rawQuery(
+        "SELECT DISTINCT t.uri FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id WHERE t.source = 'podcast'");
+    return {for (final r in rows) '${r['uri']}'};
+  }
+
   Future<void> deletePodcastDownload(String uri) async {
     await db.delete('podcast_downloads', where: 'uri = ?', whereArgs: [uri]);
     _notify();

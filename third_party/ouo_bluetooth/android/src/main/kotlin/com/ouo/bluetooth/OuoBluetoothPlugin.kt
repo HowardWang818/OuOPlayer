@@ -1,4 +1,4 @@
-package com.ouo.ouoplayer
+package com.ouo.bluetooth
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothA2dp
@@ -18,7 +18,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -26,23 +26,29 @@ import io.flutter.plugin.common.MethodChannel
 /**
  * Output-device info, Bluetooth discovery/pairing and A2DP connect for the Devices page,
  * plus connection events used for auto-play.
+ *
+ * 1.27.0: a plugin (was set up by MainActivity), so the events also come
+ * when only the media service started the app (car, headphones, widget).
  */
 @SuppressLint("MissingPermission")
-class BluetoothPlugin(private val context: Context, messenger: BinaryMessenger) :
-    MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
+class OuoBluetoothPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
 
-    private val method = MethodChannel(messenger, "ouo/bluetooth")
-    private val events = EventChannel(messenger, "ouo/bluetooth/events")
+    private lateinit var context: Context
+    private var method: MethodChannel? = null
+    private var events: EventChannel? = null
     private val main = Handler(Looper.getMainLooper())
-    private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    private val adapter: BluetoothAdapter? = (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+    private lateinit var audio: AudioManager
+    private var adapter: BluetoothAdapter? = null
     private var a2dp: BluetoothA2dp? = null
     private var sink: EventChannel.EventSink? = null
     private var receiverRegistered = false
 
-    init {
-        method.setMethodCallHandler(this)
-        events.setStreamHandler(this)
+    override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        context = binding.applicationContext
+        audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+        method = MethodChannel(binding.binaryMessenger, "ouo/bluetooth").also { it.setMethodCallHandler(this) }
+        events = EventChannel(binding.binaryMessenger, "ouo/bluetooth/events").also { it.setStreamHandler(this) }
         try {
             adapter?.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
                 override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
@@ -154,7 +160,7 @@ class BluetoothPlugin(private val context: Context, messenger: BinaryMessenger) 
                 }
                 "bondedDevices" -> result.success(adapter?.bondedDevices?.map { deviceMap(it) } ?: emptyList<Any>())
                 "startScan" -> {
-                    if (adapter?.isDiscovering == true) adapter.cancelDiscovery()
+                    if (adapter?.isDiscovering == true) adapter?.cancelDiscovery()
                     result.success(adapter?.startDiscovery() == true)
                 }
                 "stopScan" -> result.success(adapter?.cancelDiscovery() == true)
@@ -210,7 +216,15 @@ class BluetoothPlugin(private val context: Context, messenger: BinaryMessenger) 
         dispose()
     }
 
-    fun dispose() {
+    override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        method?.setMethodCallHandler(null)
+        events?.setStreamHandler(null)
+        method = null
+        events = null
+        dispose()
+    }
+
+    private fun dispose() {
         audio.unregisterAudioDeviceCallback(deviceCallback)
         if (receiverRegistered) {
             try {

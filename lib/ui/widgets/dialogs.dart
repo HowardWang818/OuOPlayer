@@ -32,7 +32,7 @@ Future<String?> promptText(BuildContext context, {required String title, String 
 /// 加入播放清單 for songs of the library (1.20.10): the playlists they are
 /// in come ticked (— when only some are), tick or untick, then 完成.
 /// Unticking takes the songs out of that playlist.
-Future<void> showAddToPlaylist(BuildContext context, WidgetRef ref, List<Track> tracks) async {
+Future<void> showAddToPlaylist(BuildContext context, WidgetRef ref, List<Track> tracks, {String? note}) async {
   if (tracks.isEmpty) return;
   final db = ref.read(dbProvider);
   final allow = ref.read(settingsProvider).allowPlaylistDuplicates;
@@ -58,6 +58,7 @@ Future<void> showAddToPlaylist(BuildContext context, WidgetRef ref, List<Track> 
   _toast(context, [
     if (change.add.isNotEmpty) '已加入${which(change.add)}',
     if (change.remove.isNotEmpty) '已從${which(change.remove)}移除',
+    if (note != null && change.add.isNotEmpty) note,
   ].join('，'));
 }
 

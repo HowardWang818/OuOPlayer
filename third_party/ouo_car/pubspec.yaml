@@ -1,0 +1,19 @@
+name: ouo_car
+description: OuOPlayer's check for Android Auto being connected. A plugin, so it also works when only the media service started the app.
+version: 1.0.0
+publish_to: 'none'
+
+environment:
+  sdk: ^3.6.0
+  flutter: '>=3.24.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.ouo.car
+        pluginClass: OuoCarPlugin

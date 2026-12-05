@@ -145,10 +145,12 @@ class PodcastDownloads {
     await ready;
     if ((await db.allSettings())[autoDeleteKey] == 'false') return 0;
     final before = _clock().subtract(keepAfterListened).millisecondsSinceEpoch;
+    // 1.27.0: an episode in a playlist is kept (the list plays it offline).
+    final listed = await db.podcastsInPlaylists();
     var gone = 0;
     for (final r in await db.podcastProgressRows()) {
       final uri = '${r['uri']}';
-      if (r['finished'] != 1 || ((r['updated_at'] as int?) ?? 0) > before || !files.containsKey(uri)) continue;
+      if (r['finished'] != 1 || ((r['updated_at'] as int?) ?? 0) > before || !files.containsKey(uri) || listed.contains(uri)) continue;
       await delete(uri);
       gone++;
     }
@@ -253,6 +255,17 @@ class PodcastDownloads {
     await db.setSetting(_declinedKey, jsonEncode(declined.toList()));
   }
 
+  /// 1.27.0: episodes a playlist holds (a synced one from the other device)
+  /// that aren't here yet are downloaded, when allowed (phone: Wi-Fi). Run
+  /// after every sync and at start; until then they play streamed.
+  Future<int> downloadListed() async {
+    await ready;
+    final missing = [for (final t in await db.podcastTracksInPlaylists()) if (stateOf(t.uri) == EpisodeDownload.none) t];
+    if (missing.isEmpty) return 0;
+    if (mayDownload != null && !await mayDownload!()) return 0;
+    return downloadAll(missing);
+  }
+
   Timer? _timer;
 
   /// While the app runs: a look soon after start, then every three hours.
@@ -261,6 +274,7 @@ class PodcastDownloads {
       try {
         await cleanUp();
         await downloadNew();
+        await downloadListed();
       } catch (_) {}
     }
 

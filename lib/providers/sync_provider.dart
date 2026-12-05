@@ -226,6 +226,8 @@ class SyncNotifier extends Notifier<SyncState> {
     state = state.copyWith(running: false, last: DateTime.now(), message: message);
     // Lists may have become synced: their queues too.
     unawaited(syncQueues());
+    // Episodes the synced lists brought (1.27.0).
+    unawaited(ref.read(podcastDownloadsProvider).downloadListed().catchError((_) => 0));
     unawaited(_tagBacklog());
     if (_again) {
       _again = false;
