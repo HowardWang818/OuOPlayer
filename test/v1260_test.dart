@@ -34,7 +34,7 @@ class _QueueHandler implements OuoAudioHandler {
   @override
   Future<void> enqueue(List<Track> list) async => added.addAll(list);
   @override
-  Future<void> playTracks(List<Track> tracks, {int index = 0, bool shuffle = false, bool inOrder = false, bool goesOn = false, String? source}) async {}
+  Future<void> playTracks(List<Track> tracks, {int index = 0, bool shuffle = false, bool inOrder = false, bool goesOn = false, String? source, bool play = true, bool unheardFirst = false}) async {}
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

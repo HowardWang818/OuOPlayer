@@ -828,7 +828,10 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   /// song plays first and the rest are shuffled (like Spotify).
   /// [inOrder] plays the list in its own order even while shuffle is on.
   /// [goesOn]: the player goes on by itself at the queue's end.
-  Future<void> playTracks(List<Track> list, {int index = 0, bool shuffle = false, bool inOrder = false, bool goesOn = false, String? source}) async {
+  /// [play] false (1.27.1): loaded, not started. [unheardFirst]: unplayed
+  /// songs first even with 沒播過的歌優先 off.
+  Future<void> playTracks(List<Track> list,
+      {int index = 0, bool shuffle = false, bool inOrder = false, bool goesOn = false, String? source, bool play = true, bool unheardFirst = false}) async {
     final playable = list.where((t) => t.fileExists).toList();
     if (playable.isEmpty) return;
     if (playable.every((t) => t.source == TrackSource.preview)) {
@@ -841,7 +844,7 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     var startIndex = playable.indexOf(start);
     if (startIndex < 0) startIndex = 0;
     final shuffleOn = shuffle || (_shuffled && !inOrder);
-    final heard = shuffleOn ? await _heardTest() : null;
+    final heard = shuffleOn ? await _heardTest(always: unheardFirst) : null;
     if (shuffle) startIndex = randomStart(playable, _random, heard: heard);
     var order = shuffleOn ? shuffledQueue(playable, startIndex, _random, heard: heard) : playable;
     // Songs still waiting in 加入佇列 follow the first song of the new list.
@@ -868,7 +871,7 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     });
     await _applyPreviewLoop();
     await _stopFade();
-    player.play();
+    if (play) player.play();
     _scheduleSave();
   }
 
@@ -1183,17 +1186,28 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   DateTime? _carMusicAt;
 
   /// 連上車子時切回音樂: called when Android Auto connects (or first browses
-  /// the app). If a podcast is up, its place is saved and the last music
-  /// queue comes back where it was; music already playing is left alone.
+  /// the app). If a podcast is up, its place is saved and music comes on;
+  /// music already playing is left alone.
+  /// 1.27.1 切回時播放: 音樂庫 (default) = the whole library shuffled,
+  /// unplayed songs first (the last queue could be a few songs, played
+  /// round and round); 播放清單 = the last music queue where it was.
   Future<bool> carConnected() async {
     final now = DateTime.now();
     if (_carMusicAt != null && now.difference(_carMusicAt!) < const Duration(minutes: 5)) return false;
     _carMusicAt = now;
-    if ((await _db.allSettings())['car_music'] == 'false') return false;
+    final settings = await _db.allSettings();
+    if (settings['car_music'] == 'false') return false;
     final t = currentTrack;
     if (t != null && t.source != TrackSource.podcast) return false;
     final playing = player.playing;
     if (t != null) await _savePodcast();
+    if (settings['car_music_from'] != 'list') {
+      final all = [for (final s in await _db.tracks()) if (s.fileExists) s];
+      if (all.isNotEmpty) {
+        await playTracks(all, shuffle: true, play: playing, unheardFirst: true);
+        return true;
+      }
+    }
     return _restore('last_music_session', autoPlay: playing);
   }
 
@@ -1523,8 +1537,8 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   /// Tells which songs were listened to, for shuffling; null when
   /// 沒播過的歌優先 is off or the log can't be read (plain shuffle then).
-  Future<bool Function(Track)?> _heardTest() async {
-    if (!unplayedFirst) return null;
+  Future<bool Function(Track)?> _heardTest({bool always = false}) async {
+    if (!unplayedFirst && !always) return null;
     try {
       final ids = await _db.heardTracks();
       return (t) => ids.contains(t.id);

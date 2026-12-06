@@ -163,6 +163,10 @@ class AppSettings {
   /// 連上車子時切回音樂 (see OuoAudioHandler.carConnected).
   final bool carMusic;
 
+  /// 1.27.1 切回時播放: true = 音樂庫 (the whole library shuffled, unplayed
+  /// songs first), false = 播放清單 (the last music queue).
+  final bool carMusicLibrary;
+
   /// 同步: offer to continue what another device played.
   final bool syncResume;
   final String ytFormat;
@@ -255,6 +259,7 @@ class AppSettings {
     required this.downloadDir,
     required this.btAutoPlay,
     this.carMusic = true,
+    this.carMusicLibrary = true,
     this.syncResume = true,
     required this.ytFormat,
     required this.normalizeVolume,
@@ -298,6 +303,7 @@ class AppSettings {
     String? downloadDir,
     bool? btAutoPlay,
     bool? carMusic,
+    bool? carMusicLibrary,
     bool? syncResume,
     String? ytFormat,
     bool? normalizeVolume,
@@ -339,6 +345,7 @@ class AppSettings {
         downloadDir: downloadDir ?? this.downloadDir,
         btAutoPlay: btAutoPlay ?? this.btAutoPlay,
         carMusic: carMusic ?? this.carMusic,
+        carMusicLibrary: carMusicLibrary ?? this.carMusicLibrary,
         syncResume: syncResume ?? this.syncResume,
         ytFormat: ytFormat ?? this.ytFormat,
         normalizeVolume: normalizeVolume ?? this.normalizeVolume,
@@ -390,6 +397,7 @@ class AppSettings {
       downloadDir: m['download_dir'] ?? defaults.download,
       btAutoPlay: m['bt_autoplay'] != 'false',
       carMusic: m['car_music'] != 'false',
+      carMusicLibrary: m['car_music_from'] != 'list',
       syncResume: m['sync_resume'] != 'false',
       // M4A by default: usually no re-encoding, so much faster than MP3.
       ytFormat: m['yt_format'] ?? 'm4a',
@@ -608,6 +616,11 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setCarMusic(bool v) {
     state = state.copyWith(carMusic: v);
     _db.setSetting('car_music', '$v');
+  }
+
+  void setCarMusicLibrary(bool v) {
+    state = state.copyWith(carMusicLibrary: v);
+    _db.setSetting('car_music_from', v ? 'library' : 'list');
   }
 
   void setNativeNamesOnDownload(bool v) {

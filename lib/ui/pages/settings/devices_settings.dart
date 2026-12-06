@@ -31,9 +31,34 @@ class DevicesSettingsPage extends ConsumerWidget {
       SwitchListTile(
         secondary: const Icon(Icons.directions_car_filled_outlined),
         title: const Text('連上車子時切回音樂'),
-        subtitle: const Text('在別處聽 Podcast 後連上 Android Auto，會記下 Podcast 聽到哪，改播上次的音樂（從上次的位置）'),
+        subtitle: const Text('在別處聽 Podcast 後連上 Android Auto，記下 Podcast 聽到哪，改播音樂'),
         value: s.carMusic,
         onChanged: n.setCarMusic,
+      ),
+      // 1.27.1: what the music is.
+      ListTile(
+        enabled: s.carMusic,
+        leading: const SizedBox(width: 24),
+        title: const Text('切回時播放'),
+        subtitle: Text(s.carMusicLibrary ? '音樂庫' : '播放清單'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () async {
+          final v = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => SimpleDialog(
+              title: const Text('切回時播放'),
+              children: [
+                for (final (lib, name) in const [(true, '音樂庫'), (false, '播放清單')])
+                  ListTile(
+                    leading: Icon(lib == s.carMusicLibrary ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+                    title: Text(name),
+                    onTap: () => Navigator.pop(ctx, lib),
+                  ),
+              ],
+            ),
+          );
+          if (v != null) n.setCarMusicLibrary(v);
+        },
       ),
       ListTile(
         leading: const Icon(Icons.directions_car_outlined),
