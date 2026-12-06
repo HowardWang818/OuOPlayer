@@ -76,7 +76,7 @@ class AppDatabase {
     return AppDatabase._(db);
   }
 
-  static const schemaVersion = 19;
+  static const schemaVersion = 20;
 
   /// Schema changes since version 1; existing data is kept.
   static Future<void> migrate(Database db, int from, int to) async {
@@ -195,6 +195,11 @@ class AppDatabase {
       // and unsubscribing remembered (sync takes it to the other devices).
       await db.execute('CREATE TABLE podcast_downloads(uri TEXT PRIMARY KEY, path TEXT NOT NULL, feed_url TEXT, title TEXT, at INTEGER)');
       await db.execute('CREATE TABLE podcast_removed(feed_url TEXT PRIMARY KEY, at INTEGER NOT NULL)');
+    }
+    if (from < 20 && to >= 20) {
+      // v1.27.3: an episode's show notes and show, kept when it's downloaded
+      // or first read (shown where the lyrics go, offline too).
+      await db.execute('CREATE TABLE episode_notes(uri TEXT PRIMARY KEY, notes TEXT NOT NULL, feed_url TEXT)');
     }
   }
 
@@ -873,6 +878,7 @@ class AppDatabase {
     final rows = await db.rawQuery('''SELECT p.id, p.name, p.cover, p.folder_id, p.sort,
       COUNT(CASE WHEN t0.source IS NULL OR t0.source != 'missing' THEN pt.track_id END) AS c,
       COUNT(CASE WHEN t0.source = 'missing' THEN 1 END) AS m,
+      COUNT(CASE WHEN t0.source = 'podcast' THEN 1 END) AS e,
       (SELECT t.art FROM playlist_tracks x JOIN tracks t ON t.id = x.track_id WHERE x.playlist_id = p.id AND t.art IS NOT NULL ORDER BY x.position LIMIT 1) AS art
       FROM playlists p LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id LEFT JOIN tracks t0 ON t0.id = pt.track_id
       $where GROUP BY p.id ORDER BY p.created_at DESC''',
@@ -887,8 +893,15 @@ class AppDatabase {
               folderId: r['folder_id'] as int?,
               missing: (r['m'] as int?) ?? 0,
               sort: r['sort'] as String?,
+              episodes: (r['e'] as int?) ?? 0,
             ))
         .toList();
+  }
+
+  /// 1.27.3: how many of the liked are podcast episodes.
+  Future<int> favoriteEpisodeCount() async {
+    final r = await db.rawQuery("SELECT COUNT(*) AS c FROM favorites f JOIN tracks t ON t.id = f.track_id WHERE t.source = 'podcast'");
+    return (r.first['c'] as int?) ?? 0;
   }
 
   Future<void> setPlaylistCover(int id, String? cover) async {
@@ -1144,6 +1157,21 @@ class AppDatabase {
     await db.insert('podcast_downloads', {'uri': uri, 'path': path, 'feed_url': feedUrl, 'title': title, 'at': DateTime.now().millisecondsSinceEpoch},
         conflictAlgorithm: ConflictAlgorithm.replace);
     _notify();
+  }
+
+  /// 1.27.3: an episode's show notes and its show's feed, as kept.
+  Future<({String notes, String? feedUrl})?> episodeNotes(String uri) async {
+    final r = (await db.query('episode_notes', where: 'uri = ?', whereArgs: [uri], limit: 1)).firstOrNull;
+    return r == null ? null : (notes: '${r['notes']}', feedUrl: r['feed_url'] as String?);
+  }
+
+  Future<void> saveEpisodeNotes(String uri, String notes, {String? feedUrl}) =>
+      db.insert('episode_notes', {'uri': uri, 'notes': notes, 'feed_url': feedUrl}, conflictAlgorithm: ConflictAlgorithm.replace);
+
+  /// The show an episode was downloaded from, if this device knows.
+  Future<String?> episodeFeedUrl(String uri) async {
+    final d = (await db.query('podcast_downloads', columns: ['feed_url'], where: 'uri = ?', whereArgs: [uri], limit: 1)).firstOrNull;
+    return d?['feed_url'] as String? ?? (await episodeNotes(uri))?.feedUrl;
   }
 
   /// 1.27.0: the episodes in playlists, as tracks (a synced list brings

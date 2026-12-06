@@ -8,6 +8,9 @@ import '../../providers/providers.dart';
 import '../pages/cover_fix_page.dart';
 import '../pages/lyrics_batch_page.dart';
 import '../pages/native_name_page.dart';
+import '../pages/podcasts_page.dart' show addEpisodesToPlaylist, deleteDownloads, deleteDownloadMessage, playlistsHolding;
+import '../../services/podcast_downloads.dart';
+import 'track_links.dart' show openShow, showEpisodeNotes;
 import 'batch_edit_dialog.dart';
 import 'dialogs.dart';
 import 'track_links.dart' show showInFolder;
@@ -37,12 +40,34 @@ List<SongAction> songActions(WidgetRef ref, List<Track> tracks, {String? removeL
   String n(String s) => many ? '$s（$local 首）' : s;
   final favs = ref.read(favoriteIdsProvider).value ?? const <String>{};
   final allLiked = tracks.isNotEmpty && tracks.every((t) => favs.contains(t.id));
+  // 1.27.3: episodes get the podcast page's entries too.
+  final episodes = tracks.where((t) => t.isEpisode).toList();
+  final d = ref.read(podcastDownloadsProvider);
+  final states = [for (final e in episodes) d.stateOf(e.uri)];
+  final downloaded = states.where((s) => s == EpisodeDownload.done).length;
+  final notHere = states.where((s) => s == EpisodeDownload.none).length;
+  final onTheirWay = episodes.length - downloaded - notHere;
+  String e(String s) => many ? '$s（${episodes.length} 集）' : s;
+  final progress = ref.read(podcastProgressProvider).value ?? const {};
+  final finished = episodes.where((t) => progress[t.uri]?.finished ?? false).length;
   return [
     const SongAction('queue', '加入佇列'),
-    const SongAction('playlist', '加入播放清單'),
+    // A playlist plays its episodes offline: only downloaded ones go in.
+    if (episodes.length < tracks.length || downloaded > 0) const SongAction('playlist', '加入播放清單'),
     SongAction('like', allLiked ? '從已按讚的歌曲移除' : '加到已按讚的歌曲'),
     if (removeLabel != null) SongAction('remove', removeLabel),
     const SongAction('export', '複製／匯出資訊'),
+    if (episodes.isNotEmpty) ...[
+      if (notHere > 0) SongAction('ep_download', many ? '下載（$notHere 集）' : '下載'),
+      if (onTheirWay > 0) SongAction('ep_cancel', many ? '取消下載（$onTheirWay 集）' : '取消下載'),
+      if (finished < episodes.length) SongAction('ep_heard', e('標記為已聽')),
+      if (finished > 0) SongAction('ep_unheard', e('標記為未聽')),
+      if (!many) ...[
+        const SongAction('ep_notes', '單集介紹'),
+        const SongAction('ep_show', '前往節目'),
+      ],
+      if (downloaded > 0) SongAction('ep_delete', many ? '刪除下載（$downloaded 集）' : '刪除下載', danger: true),
+    ],
     if (!many && local == 1) const SongAction('folder', '打開資料夾'),
     if (local > 0) ...[
       SongAction('edit', n('編輯資訊')),
@@ -63,7 +88,9 @@ Future<bool> runSongAction(BuildContext context, WidgetRef ref, String id, List<
   final handler = ref.read(audioHandlerProvider);
   final db = ref.read(dbProvider);
   final local = tracks.where(_isLocal).toList();
-  final count = tracks.length == 1 ? '' : ' ${tracks.length} 首';
+  final episodes = tracks.where((t) => t.isEpisode).toList();
+  final d = ref.read(podcastDownloadsProvider);
+  final count = tracks.length == 1 ? '' : ' ${countOf(tracks)}';
   // 試聽 songs are a short-lived address: ♥ and 加入播放清單 download them.
   final preview = tracks.length == 1 ? previewSourceOf(tracks.single.id) : null;
   // Changing files: once, offer 所有檔案存取權 so Android stops asking.
@@ -76,8 +103,14 @@ Future<bool> runSongAction(BuildContext context, WidgetRef ref, String id, List<
     case 'playlist':
       if (preview != null) {
         await downloadPreview(context, preview, like: false);
+      } else if (episodes.length == tracks.length) {
+        await addEpisodesToPlaylist(context, ref, episodes);
       } else {
-        await showAddToPlaylist(context, ref, tracks);
+        // Songs, and of the episodes the downloaded ones.
+        final left = [for (final t in episodes) if (d.stateOf(t.uri) != EpisodeDownload.done) t];
+        final skip = {for (final t in left) t.id};
+        await showAddToPlaylist(context, ref, [for (final t in tracks) if (!skip.contains(t.id)) t],
+            note: left.isEmpty ? null : '${left.length} 集還沒下載');
       }
     case 'like':
       if (preview != null) {
@@ -94,7 +127,7 @@ Future<bool> runSongAction(BuildContext context, WidgetRef ref, String id, List<
       if (onRemove == null) return false;
       if (!await confirmDelete(context, title: '${removeLabel ?? '從此播放清單移除'}$count？', message: tracks.length == 1 ? tracks.single.title : null)) return false;
       await onRemove();
-      if (context.mounted && tracks.length > 1) toast(context, '已移除${tracks.length} 首');
+      if (context.mounted && tracks.length > 1) toast(context, '已移除 ${countOf(tracks)}');
     case 'folder':
       await showInFolder(context, local.single.uri);
     case 'export':
@@ -124,6 +157,33 @@ Future<bool> runSongAction(BuildContext context, WidgetRef ref, String id, List<
       if (context.mounted) toast(context, '已隱藏${local.length == 1 ? '' : ' ${local.length} 首'}');
     case 'delete':
       return deleteTrackFiles(context, ref, local);
+    case 'ep_download':
+      final feedUrl = episodes.length == 1 ? await d.feedUrlOf(episodes.single) : null;
+      if (!context.mounted) return false;
+      await startEpisodeDownloads(context, d.missing(episodes), feedUrl: feedUrl);
+    case 'ep_cancel':
+      for (final t in episodes) {
+        await d.cancel(t.uri);
+      }
+    case 'ep_heard':
+      await db.markPodcastHeard(episodes);
+      if (context.mounted && episodes.length > 1) toast(context, '已標記 ${episodes.length} 集為已聽');
+    case 'ep_unheard':
+      await db.markPodcastUnheard([for (final t in episodes) t.uri]);
+      if (context.mounted && episodes.length > 1) toast(context, '已標記 ${episodes.length} 集為未聽');
+    case 'ep_notes':
+      await showEpisodeNotes(context, ref, episodes.single);
+    case 'ep_show':
+      await openShow(context, ref, episodes.single);
+    case 'ep_delete':
+      final here = {for (final t in episodes) if (d.stateOf(t.uri) == EpisodeDownload.done) t.uri};
+      if (here.isEmpty) return false;
+      final lists = await playlistsHolding(ref, here);
+      if (!context.mounted) return false;
+      final title = here.length == 1 && episodes.length == 1 ? '刪除「${episodes.single.title}」的下載？' : '刪除 ${here.length} 集的下載？';
+      if (!await confirmDelete(context, title: title, message: deleteDownloadMessage(lists), action: '刪除')) return false;
+      final n = await deleteDownloads(ref, here, lists);
+      if (context.mounted) toast(context, here.length == 1 ? '已刪除下載' : '已刪除 $n 集的下載');
   }
   return true;
 }

@@ -22,7 +22,7 @@ Future<void> showExportSheet(BuildContext context, String name, List<Track> trac
     builder: (ctx) => SafeArea(
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis), subtitle: Text('${tracks.length} 首歌曲')),
+          ListTile(title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis), subtitle: Text(countOf(tracks))),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.copy),

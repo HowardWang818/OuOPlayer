@@ -155,7 +155,9 @@ class _SelectionBar extends ConsumerWidget {
           height: 56,
           child: Row(children: [
             IconButton(icon: const Icon(Icons.close), tooltip: '取消選取', onPressed: selection.clear),
-            Expanded(child: Text('已選 ${picked.length} 首', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+            Expanded(
+                child: Text('已選 ${countOf(picked)}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
             IconButton(
               icon: const Icon(Icons.select_all),
               tooltip: '全選',

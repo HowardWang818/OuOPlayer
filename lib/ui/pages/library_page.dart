@@ -130,6 +130,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         final lists = ref.watch(topLevelPlaylistsProvider).value ?? const [];
         final playlistFolders = ref.watch(playlistFoldersProvider).value ?? const [];
         final favCount = ref.watch(favoriteIdsProvider).value?.length ?? 0;
+        final favEpisodes = ref.watch(favoriteEpisodeCountProvider).value ?? 0;
         final hiddenSmart = ref.watch(settingsProvider.select((s) => s.hiddenSmartLists));
         final folders = ref.watch(libraryFoldersProvider).value ?? const [];
         Widget shortcut(IconData icon, String label, VoidCallback onTap) => Material(
@@ -173,7 +174,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
               child: const Icon(Icons.favorite, color: Colors.white),
             ),
             title: const Text('已按讚的歌曲'),
-            subtitle: Text('播放清單 • $favCount 首歌曲', style: TextStyle(color: muted)),
+            subtitle: Text('播放清單 • ${countText(favCount - favEpisodes, favEpisodes)}', style: TextStyle(color: muted)),
             onTap: () => _push(CollectionPage.favorites()),
           ),
           for (final s in SmartList.values.where((s) => !hiddenSmart.contains(s.name)))
@@ -221,7 +222,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             ListTile(
               leading: ArtImage(pl.art, size: listArtSize(context), icon: Icons.queue_music),
               title: Text(pl.name),
-              subtitle: Text('播放清單 • ${pl.count} 首歌曲', style: TextStyle(color: muted)),
+              subtitle: Text('播放清單 • ${pl.countLabel}', style: TextStyle(color: muted)),
               onTap: () => _push(CollectionPage.playlist(pl.id, pl.name)),
             ),
         ]);

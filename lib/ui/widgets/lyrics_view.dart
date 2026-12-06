@@ -12,6 +12,7 @@ import '../../services/lyrics/lyrics_service.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/looks.dart';
 import 'dialogs.dart';
+import 'track_links.dart' show episodeNotes;
 
 /// Text colours for lyrics on whatever is behind them (the player's cover
 /// gradient can be dark in the light theme and light in the dark one).
@@ -88,6 +89,8 @@ class _LyricsBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final track = ref.watch(currentTrackProvider);
     if (track == null) return const SizedBox.shrink();
+    // 1.27.3: an episode has no lyrics; its show notes go here.
+    if (track.isEpisode) return _EpisodeNotes(key: ValueKey(track.uri), track: track, size: size);
     final muted = LyricsInk.maybeOf(context)?.soft ?? Theme.of(context).colorScheme.onSurfaceVariant;
     final lyrics = ref.watch(lyricsProvider(LyricsKey(track)));
     // 重新查詢 keeps the old lyrics while it asks again; show it working instead.
@@ -124,6 +127,38 @@ class _LyricsBody extends ConsumerWidget {
                   TextButton(onPressed: () => showLyricsSearch(context, ref, track), child: const Text('不對？手動搜尋')),
                 ]),
             ]),
+    );
+  }
+}
+
+/// 1.27.3: the episode's show notes where the lyrics go (kept ones offline).
+class _EpisodeNotes extends StatefulWidget {
+  const _EpisodeNotes({super.key, required this.track, required this.size});
+  final Track track;
+  final double size;
+
+  @override
+  State<_EpisodeNotes> createState() => _EpisodeNotesState();
+}
+
+class _EpisodeNotesState extends State<_EpisodeNotes> {
+  late final Future<String?> _notes = episodeNotes(context, widget.track);
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = LyricsInk.maybeOf(context);
+    final muted = ink?.soft ?? Theme.of(context).colorScheme.onSurfaceVariant;
+    return FutureBuilder<String?>(
+      future: _notes,
+      builder: (context, s) {
+        if (s.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+        final notes = s.data;
+        if (notes == null || notes.isEmpty) return Center(child: Text('沒有單集介紹', style: TextStyle(color: muted)));
+        return SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
+          child: SelectableText(notes, style: TextStyle(fontSize: 15 * widget.size, height: 1.6, color: ink?.strong)),
+        );
+      },
     );
   }
 }

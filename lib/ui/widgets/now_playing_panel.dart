@@ -103,8 +103,8 @@ class _Song extends ConsumerWidget {
     final font = ref.watch(songFontProvider);
     final small = font.artist(TextStyle(fontSize: 13, color: cs.onSurfaceVariant));
     Widget artist(TextStyle style) =>
-        LinkText(track.artist, onTap: hasPages(track) ? () => push(CollectionPage.artist(primaryArtist(track))) : null, style: style);
-    Widget album(TextStyle style) => LinkText(track.album, onTap: hasPages(track) ? () => push(CollectionPage.album(track.album)) : null, style: style);
+        LinkText(track.artist, onTap: track.isEpisode ? artistLink(context, track) : hasPages(track) ? () => push(CollectionPage.artist(primaryArtist(track))) : null, style: style);
+    Widget album(TextStyle style) => LinkText(track.album, onTap: track.isEpisode ? artistLink(context, track) : hasPages(track) ? () => push(CollectionPage.album(track.album)) : null, style: style);
     return LayoutBuilder(builder: (context, c) {
       // Hidden lyrics leave the room to the cover (names below it take about 130).
       final size = max(0.0, min(c.maxWidth - 32, lyrics ? c.maxHeight * 0.45 : c.maxHeight - 160));

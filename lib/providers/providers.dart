@@ -795,6 +795,11 @@ final favoriteIdsProvider = FutureProvider<Set<String>>((ref) {
   ref.watch(dbRevisionProvider);
   return ref.watch(dbProvider).favoriteIds();
 });
+/// 1.27.3: how many of the liked are podcast episodes.
+final favoriteEpisodeCountProvider = FutureProvider<int>((ref) {
+  ref.watch(dbRevisionProvider);
+  return ref.watch(dbProvider).favoriteEpisodeCount();
+});
 final recentlyPlayedProvider = FutureProvider<List<Track>>((ref) {
   ref.watch(dbRevisionProvider);
   return ref.watch(dbProvider).recentlyPlayed();

@@ -460,7 +460,7 @@ class _Sidebar extends ConsumerWidget {
           _SideTile(
             leading: ArtImage(pl.art, size: 44, icon: Icons.queue_music),
             title: pl.name,
-            subtitle: '播放清單 • ${pl.count} 首',
+            subtitle: '播放清單 • ${pl.countLabel}',
             onTap: () => onPush(CollectionPage.playlist(pl.id, pl.name)),
           ),
       ])),

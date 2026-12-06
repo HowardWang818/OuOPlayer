@@ -80,7 +80,7 @@ Future<Map<int, bool?>?> pickPlaylists(BuildContext context, Map<int, bool?> sta
                     onChanged: (_) => setState(() => ticks[pl.id] = nextTick(ticks[pl.id], began[pl.id])),
                     secondary: ArtImage(pl.art, size: 44, icon: Icons.queue_music),
                     title: Text(pl.name),
-                    subtitle: Text('${pl.count} 首歌曲'),
+                    subtitle: Text(pl.countLabel),
                   ),
               ]),
             ),

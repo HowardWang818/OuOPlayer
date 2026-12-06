@@ -160,7 +160,12 @@ class CollectionPage extends ConsumerWidget {
       if (kind == CollectionKind.album && tracks.isNotEmpty) tracks.first.artist,
       () {
         final missing = tracks.where((t) => t.source == TrackSource.missing).length;
-        return missing == 0 ? '${tracks.length} 首歌曲' : '${tracks.length - missing} 首歌曲（缺 $missing 首）';
+        // 1.27.3: episodes counted apart (「3 首歌曲 • 2 集 Podcast」).
+        final episodes = tracks.where((t) => t.isEpisode).length;
+        final songs = tracks.length - missing - episodes;
+        final count = countText(songs, episodes);
+        if (missing == 0) return count;
+        return episodes == 0 ? '$count（缺 $missing 首）' : '$songs 首歌曲（缺 $missing 首） • $episodes 集 Podcast';
       }(),
       if (totalMs > 0) '約 ${(totalMs / 60000).round()} 分鐘',
     ].join(' • ');

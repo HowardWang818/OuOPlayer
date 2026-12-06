@@ -17,6 +17,20 @@ class TrackSource {
   static const missing = 'missing';
 }
 
+/// 1.27.3: how many songs and episodes, e.g. 「3 首歌曲 • 2 集 Podcast」;
+/// only the one there is when the other is none.
+String countText(int songs, int episodes) {
+  if (episodes == 0) return '$songs 首歌曲';
+  if (songs == 0) return '$episodes 集 Podcast';
+  return '$songs 首歌曲 • $episodes 集 Podcast';
+}
+
+/// [countText] of [tracks].
+String countOf(Iterable<Track> tracks) {
+  final episodes = tracks.where((t) => t.isEpisode).length;
+  return countText(tracks.length - episodes, episodes);
+}
+
 class Track {
   final String id;
   final String uri;
@@ -43,6 +57,9 @@ class Track {
   });
 
   bool get isRemote => uri.startsWith('http://') || uri.startsWith('https://');
+
+  /// A podcast episode (in a playlist since 1.27.0).
+  bool get isEpisode => source == TrackSource.podcast;
 
   /// The same song after its file moved to [path] (local songs are keyed by path).
   Track movedTo(String path) => Track(
@@ -151,9 +168,15 @@ class Playlist {
   /// Songs listed but not on the device (greyed placeholders), not in [count].
   final int missing;
 
+  /// 1.27.3: how many of [count] are podcast episodes.
+  final int episodes;
+
   /// How this list is shown (an encoded sort); null: its own order. Not synced.
   final String? sort;
-  const Playlist(this.id, this.name, this.count, this.art, {this.cover, this.folderId, this.missing = 0, this.sort});
+  const Playlist(this.id, this.name, this.count, this.art, {this.cover, this.folderId, this.missing = 0, this.sort, this.episodes = 0});
+
+  /// 「3 首歌曲 • 2 集 Podcast」.
+  String get countLabel => countText(count - episodes, episodes);
 }
 
 /// A folder of playlists in the library (one level, no nesting).

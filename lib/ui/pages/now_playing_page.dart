@@ -106,7 +106,7 @@ class NowPlayingPage extends ConsumerWidget {
             const SizedBox(height: 4),
             // The artist and the album (top bar) open their pages.
             LinkText(track?.artist ?? '',
-                onTap: track != null && hasPages(track) ? () => openArtist(context, track) : null,
+                onTap: track == null ? null : artistLink(context, track),
                 style: font.artist(theme.textTheme.titleMedium!.copyWith(color: theme.colorScheme.onSurfaceVariant))),
           ]),
         ),
@@ -173,7 +173,7 @@ class NowPlayingPage extends ConsumerWidget {
                   child: Column(children: [
                     Text('正在播放', style: theme.textTheme.labelSmall?.copyWith(color: topInk)),
                     LinkText(track?.album ?? '',
-                        onTap: track != null && hasPages(track) ? () => openAlbum(context, track) : null,
+                        onTap: track == null ? null : artistLink(context, track, album: true),
                         style: TextStyle(fontWeight: FontWeight.bold, color: topInk)),
                   ]),
                 ),

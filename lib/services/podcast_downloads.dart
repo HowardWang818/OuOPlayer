@@ -66,6 +66,45 @@ class PodcastDownloads {
     return t.status == DownloadStatus.running ? EpisodeDownload.running : EpisodeDownload.queued;
   }
 
+  /// 1.27.3: the show [episode] belongs to: where it was downloaded from,
+  /// else a subscribed show of its name.
+  Future<String?> feedUrlOf(Track episode) async {
+    final known = await db.episodeFeedUrl(episode.uri);
+    if (known != null) return known;
+    for (final p in await db.podcasts()) {
+      if (p.title == episode.artist) return p.feedUrl;
+    }
+    return null;
+  }
+
+  /// Shows read lately, so a batch of episodes reads its show once.
+  final _feeds = <String, (DateTime, Future<PodcastFeed>)>{};
+
+  Future<PodcastFeed> _feed(String url) {
+    final had = _feeds[url];
+    if (had != null && _clock().difference(had.$1) < const Duration(minutes: 10)) return had.$2;
+    final f = fetch(url);
+    _feeds[url] = (_clock(), f);
+    f.then((_) {}, onError: (_) {
+      _feeds.remove(url);
+    });
+    return f;
+  }
+
+  /// 1.27.3: [episode]'s show notes: as kept, else read from its show (and
+  /// kept). Null when there are none, or no network and none kept.
+  Future<String?> notesOf(Track episode) async {
+    final kept = await db.episodeNotes(episode.uri);
+    if (kept != null) return kept.notes;
+    final url = await feedUrlOf(episode);
+    if (url == null) return null;
+    final feed = await _feed(url);
+    final notes = feed.notes[episode.uri];
+    if (notes == null || notes.isEmpty) return null;
+    await db.saveEpisodeNotes(episode.uri, notes, feedUrl: url);
+    return notes;
+  }
+
   /// 0–1 while it downloads.
   double progressOf(String uri) => _task(uri)?.progress ?? 0;
 
@@ -99,6 +138,8 @@ class PodcastDownloads {
       ..onSaved = (path) async {
         await db.savePodcastDownload(episode.uri, path, feedUrl: feedUrl, title: episode.title);
         files[episode.uri] = path;
+        // 1.27.3: its notes kept too, for reading offline.
+        unawaited(notesOf(episode).then((_) {}, onError: (_) {}));
         for (final id in {if (task.playlistId != null) task.playlistId!, ...task.alsoInto}) {
           await db.addToPlaylist(id, [episode]);
         }
