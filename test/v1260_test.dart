@@ -221,8 +221,13 @@ void main() {
       await settleUi(t);
       await t.tap(find.text('下載 2 集'));
       await settleUi(t);
+      // 1.27.2: then 下載至, as for songs.
+      expect(find.text('下載至'), findsOneWidget);
+      await t.tap(find.text('只下載'));
+      await settleUi(t);
       expect(queued(), ['第 1 集', '第 4 集']);
       expect(find.text('已加入下載：2 集'), findsOneWidget);
+      expect(find.text('更改'), findsOneWidget);
       // The messages on top go by themselves.
       await t.pump(const Duration(seconds: 10));
     });
@@ -273,6 +278,8 @@ void main() {
       await t.tap(find.byTooltip('下載'));
       await settleUi(t);
       await t.tap(find.widgetWithText(FilledButton, '下載'));
+      await settleUi(t);
+      await t.tap(find.text('只下載'));
       await settleUi(t);
       expect(queued(), ['第 1 集']);
       expect(find.text('已選 2 集'), findsNothing, reason: 'done selecting');

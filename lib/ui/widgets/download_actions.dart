@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app.dart' show rootNavigatorKey;
+import '../../data/models/track.dart';
 import '../../providers/providers.dart';
 import '../../services/download_service.dart';
 import '../../services/download_match.dart' show isPlaylistUrl;
@@ -39,9 +40,11 @@ Future<bool> acceptDownloadTerms(BuildContext context) async {
 /// The playlist downloads go into: the one picked within the last hour, or
 /// asked now. Null: cancelled.
 /// [ask]: always ask (「加入播放清單」 on a preview), without remembering.
-Future<DownloadTarget?> pickDownloadTarget(BuildContext context, {bool ask = false}) async {
+/// [podcast] (1.27.2): for episodes — their own hour, and 「只下載」.
+Future<DownloadTarget?> pickDownloadTarget(BuildContext context, {bool ask = false, bool podcast = false}) async {
   final db = ProviderScope.containerOf(context, listen: false).read(dbProvider);
-  final saved = DownloadTarget.decode((await db.allSettings())[DownloadTarget.key]);
+  final key = podcast ? DownloadTarget.podcastKey : DownloadTarget.key;
+  final saved = DownloadTarget.decode((await db.allSettings())[key]);
   final now = DateTime.now();
   if (!ask && saved != null && saved.freshAt(now)) {
     // The playlist may have been deleted since.
@@ -63,7 +66,7 @@ Future<DownloadTarget?> pickDownloadTarget(BuildContext context, {bool ask = fal
         if (!ask)
           ListTile(
             leading: const Icon(Icons.library_music_outlined),
-            title: const Text('僅加入音樂庫'),
+            title: Text(podcast ? '只下載' : '僅加入音樂庫'),
             onTap: () => Navigator.pop(ctx, DownloadTarget(at: DateTime.now())),
           ),
         ListTile(
@@ -87,8 +90,89 @@ Future<DownloadTarget?> pickDownloadTarget(BuildContext context, {bool ask = fal
       ]),
     ),
   );
-  if (picked != null && !ask) await db.setSetting(DownloadTarget.key, picked.encode());
+  if (picked != null && !ask) await db.setSetting(key, picked.encode());
   return picked;
+}
+
+/// 1.27.2: episodes downloaded the way songs are — 下載至 asked (Podcast's
+/// own hour), then a message with 「更改」. Several make one batch. Returns
+/// how many started; null: not started (cancelled).
+Future<int?> startEpisodeDownloads(BuildContext context, List<Track> episodes, {String? feedUrl}) async {
+  final c = ProviderScope.containerOf(context, listen: false);
+  final d = c.read(podcastDownloadsProvider);
+  if (d.missing(episodes).isEmpty) {
+    toast(context, '都已下載');
+    return 0;
+  }
+  if (!await okToDownload(context, warn: c.read(settingsProvider).wifiWarning) || !context.mounted) return null;
+  final target = await pickDownloadTarget(context, podcast: true);
+  if (target == null || !context.mounted) return null;
+  final tasks = <DownloadTask>[];
+  await d.downloadAll(episodes,
+      feedUrl: feedUrl,
+      into: [if (target.playlistId != null) target.playlistId!],
+      intoName: target.name,
+      batch: episodes.length > 1 ? 'b${DateTime.now().microsecondsSinceEpoch}' : null,
+      tasks: tasks);
+  if (!context.mounted || tasks.isEmpty) return tasks.length;
+  final what = tasks.length == 1 ? '已加入下載' : '已加入下載：${tasks.length} 集';
+  toast(context, target.name == null ? what : '$what，完成後加入「${target.name}」',
+      action: '更改', onAction: () => changeEpisodePlaylistsLater(tasks));
+  return tasks.length;
+}
+
+/// 「更改」 on an episode message: the picker, on the app's root navigator.
+void changeEpisodePlaylistsLater(List<DownloadTask> tasks) {
+  final ctx = rootNavigatorKey.currentContext;
+  if (ctx != null && ctx.mounted) changeEpisodePlaylists(ctx, tasks);
+}
+
+/// 「更改」 for downloaded episodes (1.27.2, as songs' [changeDownloadPlaylists]):
+/// the ticked playlists become theirs. Ones still downloading go there when
+/// saved; saved ones are put into the newly ticked and taken out of the
+/// unticked (only lists this download put them in). The first ticked is
+/// where the next episodes go, for an hour.
+Future<void> changeEpisodePlaylists(BuildContext context, List<DownloadTask> tasks) async {
+  if (tasks.isEmpty) return;
+  final db = ProviderScope.containerOf(context, listen: false).read(dbProvider);
+  final first = tasks.first;
+  final before = {if (first.playlistId != null) first.playlistId!, ...first.alsoInto};
+  final ticks = await pickPlaylists(context, {for (final id in before) id: true});
+  if (ticks == null) return;
+  final lists = await db.playlists();
+  final picked = [for (final p in lists) if (ticks[p.id] == true) p.id];
+  String? nameOf(int? id) => lists.where((p) => p.id == id).firstOrNull?.name;
+  final saved = <DownloadTask>[];
+  for (final t in tasks) {
+    // What this one was going into (or went into) up to now.
+    final old = {if (t.playlistId != null) t.playlistId!, ...t.alsoInto};
+    t.playlistId = picked.firstOrNull;
+    t.playlistName = nameOf(t.playlistId);
+    t.alsoInto
+      ..clear()
+      ..addAll(picked.skip(1));
+    if (t.status == DownloadStatus.done && t.episode != null) {
+      saved.add(t);
+      for (final id in picked) {
+        if (!old.contains(id)) await db.addToPlaylist(id, [t.episode!]);
+      }
+      for (final id in old) {
+        if (!picked.contains(id)) await db.removeTracksFromPlaylist(id, {t.episode!.id});
+      }
+    }
+  }
+  final next = picked.firstOrNull;
+  await db.setSetting(DownloadTarget.podcastKey, DownloadTarget(playlistId: next, name: nameOf(next), at: DateTime.now()).encode());
+  if (!context.mounted) return;
+  final done = saved.length == tasks.length;
+  final names = [for (final id in picked) '「${nameOf(id)}」'];
+  toast(
+      context,
+      names.isEmpty
+          ? (done ? '已從播放清單移除' : '完成後只下載')
+          : names.length <= 2
+              ? '${done ? '已加入' : '完成後加入'}${names.join('、')}'
+              : '${done ? '已加入' : '完成後加入'} ${names.length} 個播放清單');
 }
 
 /// Downloads one song (or a single-video link) into the chosen playlist.

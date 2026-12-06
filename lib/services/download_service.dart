@@ -46,6 +46,12 @@ class DownloadTask {
   String? saveTo;
   Future<void> Function(String path)? onSaved;
 
+  /// 1.27.2: an episode the user downloaded (下載至 asked): it goes into
+  /// [playlistId] and [alsoInto] once saved, and its message has 「更改」.
+  /// [batch]: one 全部下載 / 多選 run, told about in one message.
+  Track? episode;
+  String? batch;
+
   /// The cover shown while it downloads (the search result's), then the
   /// song's own once it is in the library.
   String? art;

@@ -3,13 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/track.dart';
 import '../../providers/providers.dart';
-import '../../services/network_check.dart';
 import '../../services/podcast_downloads.dart';
 import '../../services/podcast_service.dart';
 import '../../theme/app_theme.dart';
 import '../widgets/art_image.dart';
 import '../widgets/image_viewer.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/download_actions.dart' show startEpisodeDownloads;
 import 'podcast_search_page.dart';
 
 import '../../theme/looks.dart';
@@ -261,11 +261,8 @@ class _PodcastEpisodesPageState extends ConsumerState<PodcastEpisodesPage> {
     await _startDownloads(picked);
   }
 
-  Future<void> _startDownloads(List<Track> episodes) async {
-    if (!await okToDownload(context, warn: ref.read(settingsProvider).wifiWarning) || !mounted) return;
-    final n = await ref.read(podcastDownloadsProvider).downloadAll(episodes, feedUrl: podcast.feedUrl);
-    if (mounted) toast(context, n == 0 ? '都已下載' : '已加入下載：$n 集');
-  }
+  /// 1.27.2: 下載至 asked, a message with 「更改」 ([startEpisodeDownloads]).
+  Future<void> _startDownloads(List<Track> episodes) => startEpisodeDownloads(context, episodes, feedUrl: podcast.feedUrl);
 
   /// What the bar on top does with the selected episodes.
   Future<void> _act(String action, List<Track> selected) async {
@@ -513,10 +510,8 @@ class EpisodeTile extends ConsumerWidget {
   final bool selected;
   final VoidCallback? onSelect;
 
-  Future<void> _download(BuildContext context, WidgetRef ref) async {
-    if (!await okToDownload(context, warn: ref.read(settingsProvider).wifiWarning) || !context.mounted) return;
-    await ref.read(podcastDownloadsProvider).download(episode, feedUrl: feedUrl);
-  }
+  /// 1.27.2: as songs — 下載至 asked, a message with 「更改」.
+  Future<void> _download(BuildContext context, WidgetRef ref) => startEpisodeDownloads(context, [episode], feedUrl: feedUrl);
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
     final lists = await playlistsHolding(ref, {episode.uri});

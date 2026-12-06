@@ -75,18 +75,35 @@ class PodcastDownloads {
     return p.join(await dir(), '${sha1.convert(utf8.encode(uri)).toString().substring(0, 20)}$ext');
   }
 
-  /// Downloads [episode] of [feedUrl] (nothing when it's already here or on its way).
-  Future<void> download(Track episode, {String? feedUrl}) async {
+  /// Downloads [episode] of [feedUrl] (nothing when it's already here or on
+  /// its way: null).
+  /// 1.27.2 [into]: picked in 下載至 (empty: 只下載); once saved the episode
+  /// goes into the task's playlists then (so 「更改」 meanwhile counts).
+  /// [intoName]: the first one's name, for the messages; [batch]: see
+  /// [DownloadTask.batch].
+  Future<DownloadTask?> download(Track episode, {String? feedUrl, List<int>? into, String? intoName, String? batch}) async {
     await ready;
-    if (stateOf(episode.uri) != EpisodeDownload.none) return;
+    if (stateOf(episode.uri) != EpisodeDownload.none) return null;
     final target = await _pathFor(episode.uri);
     final task = downloads.add(episode.uri, kind: DownloadKind.direct, title: episode.title, art: episode.art);
+    if (into != null) {
+      task
+        ..episode = episode
+        ..batch = batch
+        ..playlistId = into.firstOrNull
+        ..playlistName = into.isEmpty ? null : intoName
+        ..alsoInto.addAll(into.skip(1));
+    }
     task
       ..saveTo = target
       ..onSaved = (path) async {
         await db.savePodcastDownload(episode.uri, path, feedUrl: feedUrl, title: episode.title);
         files[episode.uri] = path;
+        for (final id in {if (task.playlistId != null) task.playlistId!, ...task.alsoInto}) {
+          await db.addToPlaylist(id, [episode]);
+        }
       };
+    return task;
   }
 
   /// 1.26.0 全部下載: of [episodes], the ones not here nor on their way;
@@ -99,12 +116,15 @@ class PodcastDownloads {
 
   /// Downloads all of [episodes] (those already here or on their way are
   /// left). Returns how many were started.
-  Future<int> downloadAll(List<Track> episodes, {String? feedUrl}) async {
+  /// [into], [intoName], [batch]: see [download]; [tasks] gets the ones started.
+  Future<int> downloadAll(List<Track> episodes,
+      {String? feedUrl, List<int>? into, String? intoName, String? batch, List<DownloadTask>? tasks}) async {
     await ready;
     var started = 0;
     for (final e in episodes) {
       if (stateOf(e.uri) != EpisodeDownload.none) continue;
-      await download(e, feedUrl: feedUrl);
+      final t = await download(e, feedUrl: feedUrl, into: into, intoName: intoName, batch: batch);
+      if (t != null) tasks?.add(t);
       started++;
     }
     return started;

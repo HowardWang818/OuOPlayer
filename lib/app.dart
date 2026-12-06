@@ -178,8 +178,11 @@ final downloadNotificationProvider = Provider<void>((ref) {
 /// The message for one finished download, and whether it offers 「更改」
 /// (the playlists a song goes into). 1.25.2: a podcast episode is not a song
 /// in the library, so it has no playlists to change.
+/// 1.27.2: one the user downloaded (下載至 asked) has 「更改」 again, for the
+/// playlists it goes into; one downloaded by itself (新集數, a synced list)
+/// still has none.
 (String, bool) downloadDoneMessage(DownloadTask t) {
-  if (t.saveTo != null) return ('已下載「${t.title}」', false);
+  if (t.saveTo != null && t.episode == null) return ('已下載「${t.title}」', false);
   if (t.playlist || t.isGroup) return (t.playlistName == null ? '已下載「${t.title}」' : '已下載「${t.playlistName}」', false);
   final where = t.like
       ? '，已加入已按讚的歌曲'
@@ -210,13 +213,25 @@ final downloadDoneToastProvider = Provider<void>((ref) {
     finished.clear();
     final ctx = rootNavigatorKey.currentContext;
     if (ctx == null || !ctx.mounted) return;
+    // 1.27.2: one 全部下載 / 多選 run of episodes: where they went, 「更改」.
+    final batch = done.first.batch;
+    if (done.length > 1 && batch != null && done.every((t) => t.batch == batch && t.episode != null)) {
+      final f = done.first;
+      final where = f.playlistName != null && f.playlistId != null
+          ? '，已加入「${f.playlistName}」${f.alsoInto.isEmpty ? '' : '等 ${f.alsoInto.length + 1} 個播放清單'}'
+          : '';
+      toast(ctx, '已下載 ${done.length} 集$where', action: '更改', onAction: () => changeEpisodePlaylistsLater(done));
+      return;
+    }
     if (done.length > 1) {
       toast(ctx, '已下載 ${done.length} 項');
       return;
     }
     final t = done.single;
     final (text, change) = downloadDoneMessage(t);
-    if (change) {
+    if (change && t.episode != null) {
+      toast(ctx, text, action: '更改', onAction: () => changeEpisodePlaylistsLater([t]));
+    } else if (change) {
       toast(ctx, text, action: '更改', onAction: () => changeDownloadPlaylistsLater(t));
     } else {
       toast(ctx, text);

@@ -11,6 +11,10 @@ class DownloadTarget {
   final DateTime at;
 
   static const key = 'download_target';
+
+  /// 1.27.2: Podcast episodes' own (an hour of songs into a list doesn't
+  /// send episodes there).
+  static const podcastKey = 'podcast_download_target';
   static const remember = Duration(hours: 1);
 
   /// Still within the hour after it was picked.
