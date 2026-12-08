@@ -132,12 +132,16 @@ class TrackTile extends ConsumerWidget {
             icon: const Icon(Icons.more_vert),
             onPressed: () => showTrackMenu(context, ref, track, onRemove: onRemove, removeLabel: removeLabel),
           ),
-        if (dragHandle != null && !selecting) dragHandle!,
+        if (dragHandle != null && !selecting) _handle,
       ]),
     );
     // Right-click starts selecting on desktop.
     return selection == null ? tile : GestureDetector(onSecondaryTap: select, child: tile);
   }
+
+  /// 1.27.4: the ≡ only drags; a tap on it is not a tap on the row (which
+  /// played the song).
+  Widget get _handle => GestureDetector(behavior: HitTestBehavior.opaque, onTap: () {}, child: dragHandle!);
 
   /// A missing song's cloud; left of the ≡ it takes the ⋮ button's place, so
   /// the handles line up.
@@ -147,7 +151,7 @@ class TrackTile extends ConsumerWidget {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       // Not a button: a tap there is a tap on the row.
       IgnorePointer(child: ExcludeSemantics(child: IconButton(disabledColor: color, onPressed: null, icon: cloud))),
-      dragHandle!,
+      _handle,
     ]);
   }
 }

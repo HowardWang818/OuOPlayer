@@ -1,4 +1,4 @@
-// 1.27.1: 連上車子時切回音樂 → 切回時播放: 音樂庫 (default; the whole
+// 1.27.1: 連上車子時切回音樂 → 切回時播放: 音樂庫 (the whole
 // library shuffled, unplayed songs first) or 播放清單 (the last music queue,
 // as before). The last queue could be a few songs, played round and round.
 import 'dart:io';
@@ -41,10 +41,12 @@ void main() {
     await h.pause();
     await h.saveSession();
     await h.player.stop();
+    // 1.27.4: off unless picked; these tests pick 音樂庫.
+    await d.db.setSetting(OuoAudioHandler.carMusicKey, 'library');
     return d;
   }
 
-  test('預設：音樂庫——整個音樂庫隨機，沒播過的先，不自己開始播', () async {
+  test('音樂庫——整個音樂庫隨機，沒播過的先，不自己開始播', () async {
     final d = await setUpLibrary();
     final h = OuoAudioHandler(d.db)..fadeMs = 0..recordPlays = false;
     await wait(40);
@@ -68,7 +70,7 @@ void main() {
 
   test('播放清單：接著上次的佇列', () async {
     final d = await setUpLibrary();
-    await d.db.setSetting('car_music_from', 'list');
+    await d.db.setSetting(OuoAudioHandler.carMusicKey, 'list');
     final h = OuoAudioHandler(d.db)..fadeMs = 0..recordPlays = false;
     await wait(40);
     expect(await h.carConnected(), isTrue);
@@ -77,15 +79,11 @@ void main() {
     await h.player.stop();
   });
 
-  test('音樂庫空的：退回上次的佇列；設定存成 car_music_from', () {
+  test('音樂庫空的：退回上次的佇列', () {
     final src = File('lib/services/audio_handler.dart').readAsStringSync();
-    final lib = src.indexOf("if (settings['car_music_from'] != 'list') {");
+    final lib = src.indexOf("if (mode == 'library') {");
     expect(lib, greaterThan(0));
     expect(src.indexOf('if (all.isNotEmpty) {', lib), greaterThan(lib));
     expect(src.indexOf("return _restore('last_music_session', autoPlay: playing);", lib), greaterThan(lib));
-    final p = File('lib/providers/providers.dart').readAsStringSync();
-    expect(p, contains("carMusicLibrary: m['car_music_from'] != 'list',"));
-    expect(p, contains('this.carMusicLibrary = true,'));
-    expect(File('lib/ui/pages/settings/devices_settings.dart').readAsStringSync(), contains("title: const Text('切回時播放'),"));
   });
 }

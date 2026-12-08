@@ -151,7 +151,17 @@ enum NormalizeLevel {
   final String label;
 }
 
-const podcastSpeeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
+const podcastSpeeds = OuoAudioHandler.podcastSpeeds;
+
+/// 1.27.4 連上車子時切回音樂 (the name is what is stored).
+enum CarMusic {
+  off('不開啟'),
+  library('音樂庫'),
+  list('播放清單');
+
+  const CarMusic(this.label);
+  final String label;
+}
 const seekSecondOptions = [10, 15, 30];
 
 class AppSettings {
@@ -160,12 +170,10 @@ class AppSettings {
   final String downloadDir;
   final bool btAutoPlay;
 
-  /// 連上車子時切回音樂 (see OuoAudioHandler.carConnected).
-  final bool carMusic;
-
-  /// 1.27.1 切回時播放: true = 音樂庫 (the whole library shuffled, unplayed
-  /// songs first), false = 播放清單 (the last music queue).
-  final bool carMusicLibrary;
+  /// 1.27.4 連上車子時切回音樂 (see OuoAudioHandler.carConnected): 不開啟
+  /// (default), 音樂庫 (the whole library shuffled, unplayed songs first) or
+  /// 播放清單 (the last music queue).
+  final CarMusic carMusic;
 
   /// 同步: offer to continue what another device played.
   final bool syncResume;
@@ -258,8 +266,7 @@ class AppSettings {
     required this.musicDirs,
     required this.downloadDir,
     required this.btAutoPlay,
-    this.carMusic = true,
-    this.carMusicLibrary = true,
+    this.carMusic = CarMusic.off,
     this.syncResume = true,
     required this.ytFormat,
     required this.normalizeVolume,
@@ -302,8 +309,7 @@ class AppSettings {
     List<String>? musicDirs,
     String? downloadDir,
     bool? btAutoPlay,
-    bool? carMusic,
-    bool? carMusicLibrary,
+    CarMusic? carMusic,
     bool? syncResume,
     String? ytFormat,
     bool? normalizeVolume,
@@ -345,7 +351,6 @@ class AppSettings {
         downloadDir: downloadDir ?? this.downloadDir,
         btAutoPlay: btAutoPlay ?? this.btAutoPlay,
         carMusic: carMusic ?? this.carMusic,
-        carMusicLibrary: carMusicLibrary ?? this.carMusicLibrary,
         syncResume: syncResume ?? this.syncResume,
         ytFormat: ytFormat ?? this.ytFormat,
         normalizeVolume: normalizeVolume ?? this.normalizeVolume,
@@ -396,8 +401,7 @@ class AppSettings {
       musicDirs: m['music_dirs'] != null ? (jsonDecode(m['music_dirs']!) as List).cast<String>() : defaults.music,
       downloadDir: m['download_dir'] ?? defaults.download,
       btAutoPlay: m['bt_autoplay'] != 'false',
-      carMusic: m['car_music'] != 'false',
-      carMusicLibrary: m['car_music_from'] != 'list',
+      carMusic: CarMusic.values.where((c) => c.name == m[OuoAudioHandler.carMusicKey]).firstOrNull ?? CarMusic.off,
       syncResume: m['sync_resume'] != 'false',
       // M4A by default: usually no re-encoding, so much faster than MP3.
       ytFormat: m['yt_format'] ?? 'm4a',
@@ -613,14 +617,9 @@ class SettingsNotifier extends Notifier<AppSettings> {
     _db.setSetting('sync_resume', '$v');
   }
 
-  void setCarMusic(bool v) {
+  void setCarMusic(CarMusic v) {
     state = state.copyWith(carMusic: v);
-    _db.setSetting('car_music', '$v');
-  }
-
-  void setCarMusicLibrary(bool v) {
-    state = state.copyWith(carMusicLibrary: v);
-    _db.setSetting('car_music_from', v ? 'library' : 'list');
+    _db.setSetting(OuoAudioHandler.carMusicKey, v.name);
   }
 
   void setNativeNamesOnDownload(bool v) {

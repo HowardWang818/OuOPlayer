@@ -282,7 +282,7 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   /// Follows the player only while [_podcastTrack] is really playing.
   void _trackPodcastPosition(Duration pos) {
     final t = _podcastTrack;
-    if (t == null || !identical(currentTrack, t) || _loadingQueue) return;
+    if (t == null || !identical(currentTrack, t) || _loadingQueue || _podcastHeld) return;
     _podcastPos = pos;
     _podcastDur = player.duration ?? _podcastDur;
   }
@@ -296,6 +296,18 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   /// Whether [_podcastTrack] was finished when it started.
   bool _podcastWasDone = false;
+
+  /// 1.27.4: a jump to another track is on its way. The player reports 0
+  /// for the episode before it switches, so its place is saved first and
+  /// kept until the next track starts.
+  bool _podcastHeld = false;
+
+  Future<void> _holdPodcast(int? target) async {
+    final t = _podcastTrack;
+    if (t == null || target == null || target == player.currentIndex || !identical(currentTrack, t)) return;
+    await _savePodcast();
+    _podcastHeld = true;
+  }
 
   Future<void> _savePodcast({bool? finished, bool notify = true}) async {
     final t = _podcastTrack;
@@ -314,6 +326,7 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     if (_podcastTrack != null && !identical(_podcastTrack, t)) await _savePodcast();
     _podcastTimer?.cancel();
     _podcastTrack = null;
+    _podcastHeld = false;
     if (t.source != TrackSource.podcast) return;
     _podcastTrack = t;
     _podcastPos = Duration.zero;
@@ -508,6 +521,8 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       if (player.speed != speed) await player.setSpeed(speed);
       if (Platform.isAndroid && player.skipSilenceEnabled != skip) await player.setSkipSilenceEnabled(skip);
     } catch (_) {}
+    // The buttons follow the track and the speed.
+    _broadcastState(player.playbackEvent);
   }
 
   /// Only 30-second previews are queued: they play once and stop.
@@ -735,6 +750,28 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   static const favoriteAction = 'toggle_favorite';
   static const shuffleAction = 'toggle_shuffle';
 
+  /// 1.27.4: while an episode plays — back / forward by [seekSeconds], and
+  /// the next speed (the car has no other way to these).
+  static const rewindAction = 'podcast_rewind';
+  static const forwardAction = 'podcast_forward';
+  static const speedAction = 'podcast_speed';
+  static const podcastSpeeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
+
+  /// Told when [speedAction] picked a new speed (the settings follow).
+  void Function(double speed)? onPodcastSpeed;
+
+  /// [speedAction]: the speed after [podcastSpeed], kept even without a screen.
+  Future<void> nextPodcastSpeed() async {
+    final i = podcastSpeeds.indexOf(podcastSpeed);
+    final next = podcastSpeeds[(i + 1) % podcastSpeeds.length];
+    podcastSpeed = next;
+    await _db.setSetting('podcast_speed', '$next');
+    onPodcastSpeed?.call(next);
+    await _applyTrackSettings(currentTrack);
+  }
+
+  static String speedLabel(double v) => '${v == v.roundToDouble() ? v.toStringAsFixed(1) : '$v'}x';
+
   /// The song for the media session. On Android its cover goes through
   /// ArtProvider: the car can't open the app's own files (no cover on the
   /// car's media card otherwise).
@@ -761,6 +798,9 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       await setShuffleMode(_shuffled ? AudioServiceShuffleMode.none : AudioServiceShuffleMode.all);
       return null;
     }
+    if (name == rewindAction) return rewind();
+    if (name == forwardAction) return fastForward();
+    if (name == speedAction) return nextPodcastSpeed();
     if (name != favoriteAction) return super.customAction(name, extras);
     final t = currentTrack;
     if (t == null) return null;
@@ -776,6 +816,13 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         MediaControl.skipToPrevious,
         if (playing) MediaControl.pause else MediaControl.play,
         MediaControl.skipToNext,
+        // 1.27.4: an episode gets back / forward / speed (first, so Android
+        // 13+'s two extra places show back and forward).
+        if (currentTrack?.isEpisode ?? false) ...[
+          MediaControl.custom(androidIcon: 'drawable/ic_action_replay', label: '倒退 $seekSeconds 秒', name: rewindAction),
+          MediaControl.custom(androidIcon: 'drawable/ic_action_forward', label: '快轉 $seekSeconds 秒', name: forwardAction),
+          MediaControl.custom(androidIcon: 'drawable/ic_action_speed', label: '倍速 ${speedLabel(podcastSpeed)}', name: speedAction),
+        ],
         // Expanded notification only (compact view keeps the first three).
         if (currentTrack != null)
           MediaControl.custom(
@@ -1185,6 +1232,9 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   DateTime? _carMusicAt;
 
+  /// 1.27.4 連上車子時切回音樂: off (unset) / library / list.
+  static const carMusicKey = 'car_music_mode';
+
   /// 連上車子時切回音樂: called when Android Auto connects (or first browses
   /// the app). If a podcast is up, its place is saved and music comes on;
   /// music already playing is left alone.
@@ -1196,12 +1246,14 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     if (_carMusicAt != null && now.difference(_carMusicAt!) < const Duration(minutes: 5)) return false;
     _carMusicAt = now;
     final settings = await _db.allSettings();
-    if (settings['car_music'] == 'false') return false;
+    // 1.27.4: one setting, off unless picked (the old two aren't read).
+    final mode = settings[carMusicKey];
+    if (mode != 'library' && mode != 'list') return false;
     final t = currentTrack;
     if (t != null && t.source != TrackSource.podcast) return false;
     final playing = player.playing;
     if (t != null) await _savePodcast();
-    if (settings['car_music_from'] != 'list') {
+    if (mode == 'library') {
       final all = [for (final s in await _db.tracks()) if (s.fileExists) s];
       if (all.isNotEmpty) {
         await playTracks(all, shuffle: true, play: playing, unheardFirst: true);
@@ -1458,6 +1510,7 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     // Next during a preview: that's how it is stopped.
     if (_before != null) return _endPreview();
     await _ready(nextTrack);
+    await _holdPodcast(player.nextIndex);
     await player.seekToNext();
   }
 
@@ -1476,6 +1529,7 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     } else {
       final i = player.currentIndex;
       await _ready(i == null || i < 1 ? null : _tracks[i - 1]);
+      await _holdPodcast(player.previousIndex);
       await player.seekToPrevious();
     }
   }
@@ -1485,6 +1539,7 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     if (index < 0 || index >= _tracks.length) return;
     _cancelPlay();
     await _ready(_tracks[index]);
+    await _holdPodcast(index);
     await player.seek(Duration.zero, index: index);
     player.play();
   }

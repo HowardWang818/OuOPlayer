@@ -301,7 +301,12 @@ final lyricsInMetadataProvider = Provider<void>((ref) {
 /// Pushes the 播放 settings (podcast speed, skip silence, queue end, seek step) into the player.
 final playbackSettingsProvider = Provider<void>((ref) {
   final s = ref.watch(settingsProvider);
-  ref.read(audioHandlerProvider).updatePlaybackSettings(
+  final handler = ref.read(audioHandlerProvider);
+  // 1.27.4: the car's speed button changes the setting too.
+  handler.onPodcastSpeed = (v) {
+    if (ref.read(settingsProvider).podcastSpeed != v) ref.read(settingsProvider.notifier).setPodcastSpeed(v);
+  };
+  handler.updatePlaybackSettings(
         podcastSpeed: s.podcastSpeed,
         podcastSkipSilence: s.podcastSkipSilence,
         continueAfterQueue: s.continueAfterQueue,
