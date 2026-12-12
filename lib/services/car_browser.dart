@@ -21,6 +21,28 @@ class CarBrowser {
   /// Episodes of a subscribed podcast (fetched from its feed).
   final Future<List<Track>> Function(String feedUrl)? episodes;
 
+  /// 1.27.5: the address of what is playing; its rows get ▶.
+  String? Function()? playingUri;
+
+  static const playingMark = '▶ ';
+
+  // 1.27.5: an episode's listening state (androidx.media.utils.MediaConstants);
+  // the car shows it if it can (some draw a progress bar).
+  static const playbackStatus = 'android.media.extra.PLAYBACK_STATUS';
+  static const notPlayed = 0, partlyPlayed = 1, fullyPlayed = 2;
+  static const completion = 'androidx.media.MediaItem.Extras.COMPLETION_PERCENTAGE';
+
+  /// The extras for an episode with [p] as its progress (null: never played).
+  static Map<String, dynamic> episodeExtras(({Duration position, Duration? duration, bool finished})? p, Duration? length) {
+    if (p == null || (!p.finished && p.position == Duration.zero)) return {playbackStatus: notPlayed};
+    if (p.finished) return {playbackStatus: fullyPlayed, completion: 1.0};
+    final total = p.duration ?? length;
+    return {
+      playbackStatus: partlyPlayed,
+      if (total != null && total.inMilliseconds > 0) completion: (p.position.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0),
+    };
+  }
+
   static const root = AudioService.browsableRootId;
   static const recent = AudioService.recentRootId;
 
@@ -139,11 +161,14 @@ class CarBrowser {
         ];
     }
     final tracks = [for (final t in await tracksOf(parent)) if (t.source != TrackSource.missing) t];
+    final now = playingUri?.call();
+    final progress = tracks.any((t) => t.isEpisode) ? await db.podcastProgress() : const <String, ({Duration position, Duration? duration, bool finished})>{};
     return [
       for (var i = 0; i < tracks.length && i < maxItems; i++)
         MediaItem(
           id: '$parent#$i',
-          title: tracks[i].title,
+          title: now != null && tracks[i].uri == now ? '$playingMark${tracks[i].title}' : tracks[i].title,
+          extras: tracks[i].isEpisode ? episodeExtras(progress[tracks[i].uri], tracks[i].duration) : null,
           artist: tracks[i].artist,
           album: tracks[i].album,
           duration: tracks[i].duration,

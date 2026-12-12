@@ -361,6 +361,26 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     } catch (_) {}
   }
 
+  /// 1.27.5: playing when something broke in for a while (navigation
+  /// speaking, a call): it goes on once that is over. A press meanwhile, or
+  /// another player taking over for good, ends it.
+  bool _resumeAfterInterruption = false;
+
+  /// Something else wants the sound. A pause of our own used to clear the
+  /// player's own 'was interrupted' mark, so it never went on afterwards.
+  Future<void> onInterruption(AudioInterruptionEvent e) async {
+    if (e.type == AudioInterruptionType.duck) return;
+    if (e.begin) {
+      final was = player.playing || _waitingToPlay;
+      await pause(fade: false);
+      _resumeAfterInterruption = was && e.type == AudioInterruptionType.pause;
+      return;
+    }
+    final resume = _resumeAfterInterruption && e.type == AudioInterruptionType.pause;
+    _resumeAfterInterruption = false;
+    if (resume && !player.playing) await _play();
+  }
+
   Track? get nextTrack {
     final i = player.currentIndex;
     return i == null || i + 1 >= _tracks.length ? null : _tracks[i + 1];
@@ -372,9 +392,7 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     // Headphones unplugged / Bluetooth disconnected → pause.
     // No fade here: the sound must stop before it comes out of the speaker.
     session.becomingNoisyEventStream.listen((_) => pause(fade: false));
-    session.interruptionEventStream.listen((e) {
-      if (e.begin && e.type != AudioInterruptionType.duck) pause(fade: false);
-    });
+    session.interruptionEventStream.listen(onInterruption);
 
     player.playbackEventStream.listen(_broadcastState, onError: (Object e, StackTrace st) {});
     // Pressing play or pause counts at once: even a few seconds' play is the
@@ -468,6 +486,8 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     _applyPreviewLoop();
     _onPodcastTrack(t, i);
     _refreshLiked();
+    // 1.27.5: the car's open lists move their ▶.
+    _car.changed();
     if (record && recordPlays && t.source != TrackSource.preview) {
       _db.addHistory(t);
       _startLog(t);
@@ -692,7 +712,10 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   /// Android Auto can start the app and ask for the root before that, so
   /// [getChildren] waits for it, and setting it tells the car to reload.
   CarBrowser? get carBrowser => _car.browser;
-  set carBrowser(CarBrowser? b) => _car.browser = b;
+  set carBrowser(CarBrowser? b) {
+    b?.playingUri ??= () => currentTrack?.uri;
+    _car.browser = b;
+  }
   final _car = CarLibrary();
   Timer? _carRefresh;
 
@@ -1420,6 +1443,7 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   // ---------- audio_service overrides ----------
   @override
   Future<void> play() async {
+    _resumeAfterInterruption = false;
     final asks = _beforePlay != null || _beforePlaySet != null;
     if (asks && !player.playing && !_previewing) {
       // Pressed again while it waits: the same play.
@@ -1483,6 +1507,7 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   /// Fades out first (unless [fade] is false, e.g. headphones unplugged).
   @override
   Future<void> pause({bool fade = true}) async {
+    _resumeAfterInterruption = false;
     _cancelPlay();
     if (fade && fadeMs > 0 && player.playing) {
       await _fadeTo(0);
