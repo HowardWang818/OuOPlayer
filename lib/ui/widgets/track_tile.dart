@@ -141,7 +141,7 @@ class TrackTile extends ConsumerWidget {
 
   /// 1.27.4: the ≡ only drags; a tap on it is not a tap on the row (which
   /// played the song).
-  Widget get _handle => GestureDetector(behavior: HitTestBehavior.opaque, onTap: () {}, child: dragHandle!);
+  Widget get _handle => dragOnly(dragHandle!);
 
   /// A missing song's cloud; left of the ≡ it takes the ⋮ button's place, so
   /// the handles line up.
@@ -155,6 +155,10 @@ class TrackTile extends ConsumerWidget {
     ]);
   }
 }
+
+/// 1.27.4 / 1.27.6: a ≡ handle only drags — a tap on it is taken here, not
+/// passed to the row (which played the song). Every ≡ goes through this.
+Widget dragOnly(Widget handle) => GestureDetector(behavior: HitTestBehavior.opaque, onTap: () {}, child: handle);
 
 /// A missing song's menu: download it, pick it from the library, or take it
 /// out of the list.

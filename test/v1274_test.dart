@@ -94,7 +94,8 @@ void main() {
 
   test('≡ 把手點了沒反應（不是點那一列）', () {
     final s = read('lib/ui/widgets/track_tile.dart');
-    expect(s, contains('Widget get _handle => GestureDetector(behavior: HitTestBehavior.opaque, onTap: () {}, child: dragHandle!);'));
+    expect(s, contains('Widget get _handle => dragOnly(dragHandle!);'));
+    expect(s, contains('Widget dragOnly(Widget handle) => GestureDetector(behavior: HitTestBehavior.opaque, onTap: () {}, child: handle);'));
     expect(s, isNot(contains('dragHandle!,')));
   });
 

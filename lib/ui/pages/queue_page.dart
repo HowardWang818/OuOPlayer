@@ -12,6 +12,7 @@ import '../widgets/art_image.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/song_font.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/track_tile.dart' show dragOnly;
 
 class QueuePage extends StatelessWidget {
   const QueuePage({super.key});
@@ -98,10 +99,10 @@ class QueueList extends ConsumerWidget {
                     title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: font.title(TextStyle(color: current ? AppTheme.accent(context) : null, fontWeight: current ? FontWeight.bold : null))),
                     subtitle: Text(handler.isQueuedAt(i) ? '插播 • ${t.artist}' : t.artist, maxLines: 1, style: font.artist(TextStyle(color: muted))),
-                    trailing: ReorderableDragStartListener(
+                    trailing: dragOnly(ReorderableDragStartListener(
                       index: row,
                       child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.menu)),
-                    ),
+                    )),
                     onTap: () => handler.skipToQueueItem(i),
                   )),
                 );

@@ -16,6 +16,7 @@ import 'song_font.dart';
 import 'track_links.dart';
 import '../../theme/looks.dart';
 import 'empty_state.dart';
+import 'track_tile.dart' show dragOnly;
 
 /// Windows: the blocks on the right of everything (settings too): the song
 /// playing with its lyrics on top, the queue from the next song below, with a
@@ -180,7 +181,7 @@ class _QueueRow extends ConsumerWidget {
                   style: font.artist(TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant))),
             ]),
           ),
-          ReorderableDragStartListener(index: index, child: const Icon(Icons.menu)),
+          dragOnly(ReorderableDragStartListener(index: index, child: const Icon(Icons.menu))),
         ]),
       ),
     );
