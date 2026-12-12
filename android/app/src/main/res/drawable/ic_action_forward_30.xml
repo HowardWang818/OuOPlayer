@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Podcast button in the car / notification: Forward 30 s (1.27.7; made from Roboto Bold, Apache 2.0). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group android:scaleX="-1" android:pivotX="12">
+        <path android:pathData="M12,5A8,8 0,1 1,4,13" android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="butt" />
+        <path android:pathData="M12,1.2L7.2,5L12,8.8Z" android:fillColor="#FFFFFFFF" />
+    </group>
+    <path android:pathData="M9 12.6H9.6Q10.03 12.6 10.24 12.38Q10.45 12.17 10.45 11.81Q10.45 11.47 10.24 11.28Q10.04 11.08 9.68 11.08Q9.35 11.08 9.13 11.26Q8.92 11.44 8.92 11.73H7.78Q7.78 11.28 8.02 10.93Q8.27 10.57 8.7 10.37Q9.13 10.17 9.65 10.17Q10.56 10.17 11.07 10.6Q11.58 11.04 11.58 11.8Q11.58 12.19 11.34 12.52Q11.1 12.85 10.72 13.02Q11.2 13.19 11.43 13.54Q11.67 13.88 11.67 14.35Q11.67 15.11 11.12 15.57Q10.56 16.03 9.65 16.03Q8.8 16.03 8.26 15.58Q7.71 15.13 7.71 14.39H8.84Q8.84 14.71 9.09 14.91Q9.33 15.12 9.68 15.12Q10.08 15.12 10.31 14.9Q10.54 14.69 10.54 14.34Q10.54 13.48 9.6 13.48H9ZM16.29 13.59Q16.29 14.78 15.8 15.4Q15.31 16.03 14.36 16.03Q13.43 16.03 12.94 15.41Q12.45 14.8 12.43 13.65V12.6Q12.43 11.41 12.93 10.79Q13.43 10.17 14.36 10.17Q15.29 10.17 15.78 10.78Q16.27 11.4 16.29 12.54ZM15.16 12.44Q15.16 11.73 14.96 11.41Q14.77 11.09 14.36 11.09Q13.96 11.09 13.77 11.4Q13.58 11.7 13.57 12.36V13.74Q13.57 14.44 13.76 14.78Q13.95 15.12 14.36 15.12Q14.78 15.12 14.96 14.79Q15.15 14.47 15.16 13.8Z" android:fillColor="#FFFFFFFF" />
+</vector>

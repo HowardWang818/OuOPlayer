@@ -153,9 +153,9 @@ void main() {
 
     test('圖示列在 keep.xml', () {
       final keep = read('android/app/src/main/res/raw/keep.xml');
-      for (final i in ['ic_action_replay', 'ic_action_forward', 'ic_action_speed']) {
-        expect(keep, contains('@drawable/$i'));
-        expect(File('android/app/src/main/res/drawable/$i.xml').existsSync(), isTrue);
+      // 1.27.7: one icon per seconds / speed, kept by a wildcard (v1277_test).
+      for (final i in ['ic_action_replay_', 'ic_action_forward_', 'ic_action_speed_']) {
+        expect(keep, contains('@drawable/$i*'));
       }
     });
   });

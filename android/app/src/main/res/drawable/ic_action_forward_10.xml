@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Podcast button in the car / notification: Forward 10 s (1.27.7; made from Roboto Bold, Apache 2.0). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group android:scaleX="-1" android:pivotX="12">
+        <path android:pathData="M12,5A8,8 0,1 1,4,13" android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="butt" />
+        <path android:pathData="M12,1.2L7.2,5L12,8.8Z" android:fillColor="#FFFFFFFF" />
+    </group>
+    <path android:pathData="M10.4 15.95H9.27V11.59L7.91 12.01V11.09L10.28 10.24H10.4ZM16.09 13.59Q16.09 14.78 15.6 15.4Q15.11 16.03 14.16 16.03Q13.23 16.03 12.74 15.41Q12.24 14.8 12.23 13.65V12.6Q12.23 11.41 12.73 10.79Q13.22 10.17 14.16 10.17Q15.09 10.17 15.58 10.78Q16.07 11.4 16.09 12.54ZM14.95 12.44Q14.95 11.73 14.76 11.41Q14.57 11.09 14.16 11.09Q13.76 11.09 13.57 11.4Q13.38 11.7 13.36 12.36V13.74Q13.36 14.44 13.55 14.78Q13.74 15.12 14.16 15.12Q14.58 15.12 14.76 14.79Q14.95 14.47 14.95 13.8Z" android:fillColor="#FFFFFFFF" />
+</vector>

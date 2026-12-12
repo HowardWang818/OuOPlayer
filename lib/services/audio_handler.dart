@@ -793,6 +793,20 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     await _applyTrackSettings(currentTrack);
   }
 
+  /// 1.27.7: the car shows only a button's icon, so the seconds and the
+  /// speed are drawn in it (`drawable/ic_action_{replay,forward}_<s>`,
+  /// `ic_action_speed_<v>`); one icon per choice in 設定 → Podcast.
+  static const seekIconSeconds = [10, 15, 30];
+  static String seekIcon(bool forward, int seconds) {
+    final s = seekIconSeconds.reduce((a, b) => (b - seconds).abs() < (a - seconds).abs() ? b : a);
+    return 'drawable/ic_action_${forward ? 'forward' : 'replay'}_$s';
+  }
+
+  static String speedIcon(double speed) {
+    final v = podcastSpeeds.reduce((a, b) => (b - speed).abs() < (a - speed).abs() ? b : a);
+    return 'drawable/ic_action_speed_${'$v'.replaceAll('.', '_')}';
+  }
+
   static String speedLabel(double v) => '${v == v.roundToDouble() ? v.toStringAsFixed(1) : '$v'}x';
 
   /// The song for the media session. On Android its cover goes through
@@ -842,9 +856,9 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         // 1.27.4: an episode gets back / forward / speed (first, so Android
         // 13+'s two extra places show back and forward).
         if (currentTrack?.isEpisode ?? false) ...[
-          MediaControl.custom(androidIcon: 'drawable/ic_action_replay', label: '倒退 $seekSeconds 秒', name: rewindAction),
-          MediaControl.custom(androidIcon: 'drawable/ic_action_forward', label: '快轉 $seekSeconds 秒', name: forwardAction),
-          MediaControl.custom(androidIcon: 'drawable/ic_action_speed', label: '倍速 ${speedLabel(podcastSpeed)}', name: speedAction),
+          MediaControl.custom(androidIcon: seekIcon(false, seekSeconds), label: '倒退 $seekSeconds 秒', name: rewindAction),
+          MediaControl.custom(androidIcon: seekIcon(true, seekSeconds), label: '快轉 $seekSeconds 秒', name: forwardAction),
+          MediaControl.custom(androidIcon: speedIcon(podcastSpeed), label: '倍速 ${speedLabel(podcastSpeed)}', name: speedAction),
         ],
         // Expanded notification only (compact view keeps the first three).
         if (currentTrack != null)
