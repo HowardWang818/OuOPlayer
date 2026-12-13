@@ -2,6 +2,7 @@
 // is over — our own pause used to clear the player's 'was interrupted' mark.
 // In the car's lists the row playing gets ▶, and episodes carry their
 // listening state.
+import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,23 +107,26 @@ void main() {
       car = CarBrowser(db)..playingUri = () => playing;
     });
 
+    // 1.27.8 puts 隨機播放 first (v1278_test); these are about the songs.
+    Future<List<MediaItem>> songsOf(String id) async => [for (final i in await car.children(id)) if (!i.id.endsWith('#shuffle')) i];
+
     test('正在播放的那一列標題前加 ▶，換歌後跟著移', () async {
       playing = episode('1').uri;
-      var titles = [for (final i in await car.children('pl:$pl')) i.title];
+      var titles = [for (final i in await songsOf('pl:$pl')) i.title];
       expect(titles, ['a', '▶ 1', '2', '3', 'b']);
       playing = song('b').uri;
-      titles = [for (final i in await car.children('pl:$pl')) i.title];
+      titles = [for (final i in await songsOf('pl:$pl')) i.title];
       expect(titles, ['a', '1', '2', '3', '▶ b']);
     });
 
     test('沒在播：都不標', () async {
-      expect([for (final i in await car.children('pl:$pl')) i.title], ['a', '1', '2', '3', 'b']);
+      expect([for (final i in await songsOf('pl:$pl')) i.title], ['a', '1', '2', '3', 'b']);
     });
 
     test('單集帶收聽狀態：沒聽過／聽到一半（幾成）／聽完；歌曲不帶', () async {
       await db.savePodcastProgress(episode('2').uri, const Duration(seconds: 50), const Duration(seconds: 200));
       await db.savePodcastProgress(episode('3').uri, Duration.zero, const Duration(seconds: 200), finished: true);
-      final items = await car.children('pl:$pl');
+      final items = await songsOf('pl:$pl');
       expect(items[0].extras, isNull);
       expect(items[1].extras, {CarBrowser.playbackStatus: CarBrowser.notPlayed});
       expect(items[2].extras, {CarBrowser.playbackStatus: CarBrowser.partlyPlayed, CarBrowser.completion: 0.25});

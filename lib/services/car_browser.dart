@@ -162,8 +162,14 @@ class CarBrowser {
     }
     final tracks = [for (final t in await tracksOf(parent)) if (t.source != TrackSource.missing) t];
     final now = playingUri?.call();
+    // 1.27.8: a song list starts with 隨機播放 (not a show's episodes, not
+    // search results, not a list of one).
+    final kind = parent.split(':').first;
+    final withShuffle = tracks.length > 1 && kind != 'podcast' && kind != 'search';
     final progress = tracks.any((t) => t.isEpisode) ? await db.podcastProgress() : const <String, ({Duration position, Duration? duration, bool finished})>{};
     return [
+      if (withShuffle)
+        MediaItem(id: '$parent#$shuffleRow', title: '隨機播放', playable: true, artUri: tabIcon('ic_action_shuffle')),
       for (var i = 0; i < tracks.length && i < maxItems; i++)
         MediaItem(
           id: '$parent#$i',
@@ -207,6 +213,17 @@ class CarBrowser {
   }
 
   /// 「list#index」 → the list and where to start.
+  /// The 隨機播放 row's id is 「list id#shuffle」.
+  static const shuffleRow = 'shuffle';
+
+  /// [mediaId] is a list's 隨機播放 row: the list's songs to play shuffled.
+  Future<List<Track>?> resolveShuffle(String mediaId) async {
+    const tail = '#$shuffleRow';
+    if (!mediaId.endsWith(tail)) return null;
+    final list = [for (final t in await tracksOf(mediaId.substring(0, mediaId.length - tail.length))) if (t.source != TrackSource.missing) t];
+    return list.isEmpty ? null : list;
+  }
+
   Future<(List<Track>, int)?> resolve(String mediaId) async {
     final hash = mediaId.lastIndexOf('#');
     if (hash < 0) return null;

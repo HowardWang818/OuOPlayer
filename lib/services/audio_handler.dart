@@ -517,6 +517,7 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     required bool podcastSkipSilence,
     required bool continueAfterQueue,
     required int seekSeconds,
+    bool podcastSideSeek = true,
     int fadeMs = 500,
     bool recordPlays = true,
     bool unplayedFirst = true,
@@ -529,6 +530,7 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     this.podcastSkipSilence = podcastSkipSilence;
     this.continueAfterQueue = continueAfterQueue;
     this.seekSeconds = seekSeconds;
+    this.podcastSideSeek = podcastSideSeek;
     _applyTrackSettings(currentTrack);
   }
 
@@ -731,6 +733,9 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   @override
   Future<void> playFromMediaId(String mediaId, [Map<String, dynamic>? extras]) async {
+    // 1.27.8: a list's 隨機播放 row.
+    final all = await carBrowser?.resolveShuffle(mediaId);
+    if (all != null) return playTracks(all, shuffle: true);
     final found = await carBrowser?.resolve(mediaId);
     if (found != null) await playTracks(found.$1, index: found.$2);
   }
@@ -779,6 +784,15 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   static const forwardAction = 'podcast_forward';
   static const speedAction = 'podcast_speed';
   static const podcastSpeeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
+
+  /// 1.27.8 Podcast 左右鍵 (設定 → 藍牙與車用): while an episode plays, back
+  /// / forward take the places of previous / next (the car's small media
+  /// card has room for one button more). Without the skip buttons the
+  /// session drops their actions, and the car gives those places to the
+  /// first custom buttons. Steering-wheel and headset next / previous keys
+  /// still skip: audio_service hands them to [click] whatever is shown.
+  static const sideKeysKey = 'podcast_side_keys';
+  bool podcastSideSeek = true;
 
   /// Told when [speedAction] picked a new speed (the settings follow).
   void Function(double speed)? onPodcastSpeed;
@@ -848,18 +862,22 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   void _broadcastState(PlaybackEvent event) {
     final playing = player.playing || _waitingToPlay;
+    final episode = currentTrack?.isEpisode ?? false;
+    final seekSides = episode && podcastSideSeek;
+    final rewindButton = MediaControl.custom(androidIcon: seekIcon(false, seekSeconds), label: '倒退 $seekSeconds 秒', name: rewindAction);
+    final forwardButton = MediaControl.custom(androidIcon: seekIcon(true, seekSeconds), label: '快轉 $seekSeconds 秒', name: forwardAction);
     playbackState.add(playbackState.value.copyWith(
       controls: [
-        MediaControl.skipToPrevious,
+        // 1.27.8: 倒退／快轉 either side of play (the compact notification's
+        // three); otherwise previous / next as before.
+        if (seekSides) rewindButton else MediaControl.skipToPrevious,
         if (playing) MediaControl.pause else MediaControl.play,
-        MediaControl.skipToNext,
+        if (seekSides) forwardButton else MediaControl.skipToNext,
         // 1.27.4: an episode gets back / forward / speed (first, so Android
         // 13+'s two extra places show back and forward).
-        if (currentTrack?.isEpisode ?? false) ...[
-          MediaControl.custom(androidIcon: seekIcon(false, seekSeconds), label: '倒退 $seekSeconds 秒', name: rewindAction),
-          MediaControl.custom(androidIcon: seekIcon(true, seekSeconds), label: '快轉 $seekSeconds 秒', name: forwardAction),
+        if (episode && !seekSides) ...[rewindButton, forwardButton],
+        if (episode)
           MediaControl.custom(androidIcon: speedIcon(podcastSpeed), label: '倍速 ${speedLabel(podcastSpeed)}', name: speedAction),
-        ],
         // Expanded notification only (compact view keeps the first three).
         if (currentTrack != null)
           MediaControl.custom(

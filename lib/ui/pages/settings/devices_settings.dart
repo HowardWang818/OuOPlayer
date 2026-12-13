@@ -42,6 +42,20 @@ class DevicesSettingsPage extends ConsumerWidget {
           },
         ),
       ),
+      // 1.27.8: what sits either side of play while an episode plays.
+      ListTile(
+        leading: const Icon(Icons.swap_horiz),
+        title: const Text('Podcast 左右鍵'),
+        subtitle: const Text('車上和通知列，播放鍵左右兩邊'),
+        trailing: DropdownButton<PodcastSideKeys>(
+          value: s.podcastSideKeys,
+          underline: const SizedBox.shrink(),
+          items: [for (final k in PodcastSideKeys.values) DropdownMenuItem(value: k, child: Text(k.label))],
+          onChanged: (v) {
+            if (v != null) n.setPodcastSideKeys(v);
+          },
+        ),
+      ),
       ListTile(
         leading: const Icon(Icons.directions_car_outlined),
         title: const Text('Android Auto'),

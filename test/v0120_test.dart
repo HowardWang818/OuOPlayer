@@ -132,7 +132,8 @@ void main() {
       expect(lists.first.artUri.toString(), 'content://com.ouo.ouoplayer.art/icon/favorite');
 
       final songs = await car.children('pl:$pl');
-      expect(songs.map((m) => (m.id, m.title, m.playable)), [('pl:$pl#0', 'c', true), ('pl:$pl#1', 'a', true)]);
+      // 1.27.8: 隨機播放 first (v1278_test).
+      expect(songs.map((m) => (m.id, m.title, m.playable)), [('pl:$pl#shuffle', '隨機播放', true), ('pl:$pl#0', 'c', true), ('pl:$pl#1', 'a', true)]);
 
       final (list, index) = (await car.resolve('pl:$pl#1'))!;
       expect(list.map((t) => t.id), ['c', 'a']);

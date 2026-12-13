@@ -164,6 +164,16 @@ enum CarMusic {
 }
 const seekSecondOptions = [10, 15, 30];
 
+/// 1.27.8 Podcast 左右鍵: what sits either side of play in the car and the
+/// notification while an episode plays (the name is what is stored).
+enum PodcastSideKeys {
+  seek('倒退／快轉'),
+  skip('上一集／下一集');
+
+  const PodcastSideKeys(this.label);
+  final String label;
+}
+
 class AppSettings {
   final ThemeMode themeMode;
   final List<String> musicDirs;
@@ -174,6 +184,9 @@ class AppSettings {
   /// (default), 音樂庫 (the whole library shuffled, unplayed songs first) or
   /// 播放清單 (the last music queue).
   final CarMusic carMusic;
+
+  /// 1.27.8 Podcast 左右鍵 (倒退／快轉 by default).
+  final PodcastSideKeys podcastSideKeys;
 
   /// 同步: offer to continue what another device played.
   final bool syncResume;
@@ -267,6 +280,7 @@ class AppSettings {
     required this.downloadDir,
     required this.btAutoPlay,
     this.carMusic = CarMusic.off,
+    this.podcastSideKeys = PodcastSideKeys.seek,
     this.syncResume = true,
     required this.ytFormat,
     required this.normalizeVolume,
@@ -310,6 +324,7 @@ class AppSettings {
     String? downloadDir,
     bool? btAutoPlay,
     CarMusic? carMusic,
+    PodcastSideKeys? podcastSideKeys,
     bool? syncResume,
     String? ytFormat,
     bool? normalizeVolume,
@@ -351,6 +366,7 @@ class AppSettings {
         downloadDir: downloadDir ?? this.downloadDir,
         btAutoPlay: btAutoPlay ?? this.btAutoPlay,
         carMusic: carMusic ?? this.carMusic,
+        podcastSideKeys: podcastSideKeys ?? this.podcastSideKeys,
         syncResume: syncResume ?? this.syncResume,
         ytFormat: ytFormat ?? this.ytFormat,
         normalizeVolume: normalizeVolume ?? this.normalizeVolume,
@@ -402,6 +418,7 @@ class AppSettings {
       downloadDir: m['download_dir'] ?? defaults.download,
       btAutoPlay: m['bt_autoplay'] != 'false',
       carMusic: CarMusic.values.where((c) => c.name == m[OuoAudioHandler.carMusicKey]).firstOrNull ?? CarMusic.off,
+      podcastSideKeys: PodcastSideKeys.values.where((k) => k.name == m[OuoAudioHandler.sideKeysKey]).firstOrNull ?? PodcastSideKeys.seek,
       syncResume: m['sync_resume'] != 'false',
       // M4A by default: usually no re-encoding, so much faster than MP3.
       ytFormat: m['yt_format'] ?? 'm4a',
@@ -620,6 +637,11 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setCarMusic(CarMusic v) {
     state = state.copyWith(carMusic: v);
     _db.setSetting(OuoAudioHandler.carMusicKey, v.name);
+  }
+
+  void setPodcastSideKeys(PodcastSideKeys v) {
+    state = state.copyWith(podcastSideKeys: v);
+    _db.setSetting(OuoAudioHandler.sideKeysKey, v.name);
   }
 
   void setNativeNamesOnDownload(bool v) {

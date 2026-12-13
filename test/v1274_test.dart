@@ -103,6 +103,8 @@ void main() {
     List<String> names() => [for (final c in h.playbackState.value.controls) c.customAction?.name ?? c.action.name];
 
     test('播單集：上一首、播放、下一首之後是倒退、快轉、倍速、♥、隨機', () async {
+      // 1.27.8: this is the 上一集／下一集 choice (v1278_test has the default).
+      h.podcastSideSeek = false;
       await h.playTracks([episode('a')], source: 'podcast:x');
       await wait(300);
       expect(names().sublist(3), [

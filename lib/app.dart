@@ -311,6 +311,7 @@ final playbackSettingsProvider = Provider<void>((ref) {
         podcastSkipSilence: s.podcastSkipSilence,
         continueAfterQueue: s.continueAfterQueue,
         seekSeconds: s.seekSeconds,
+        podcastSideSeek: s.podcastSideKeys == PodcastSideKeys.seek,
         fadeMs: s.fadeMs,
         recordPlays: s.recordPlays,
         unplayedFirst: s.unplayedFirst,
