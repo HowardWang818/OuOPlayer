@@ -25,6 +25,11 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   /// Windows, where mpv filters are used instead).
   final AndroidEqualizer? equalizer = Platform.isAndroid ? AndroidEqualizer() : null;
   late final player = AudioPlayer(
+    // 1.27.9: interruptions are ours alone ([onInterruption], becoming
+    // noisy in _init). The player's own handling paused first, so ours saw
+    // 'not playing' and never went on after navigation; its duck end also
+    // doubled the volume.
+    handleInterruptions: false,
     audioPipeline: equalizer == null ? null : AudioPipeline(androidAudioEffects: [equalizer!]),
   );
   List<Track> _tracks = [];

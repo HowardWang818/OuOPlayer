@@ -229,7 +229,8 @@ class CarBrowser {
     if (hash < 0) return null;
     final index = int.tryParse(mediaId.substring(hash + 1));
     if (index == null) return null;
-    final list = await tracksOf(mediaId.substring(0, hash));
+    // 1.27.9: numbered like [children], without the missing songs.
+    final list = [for (final t in await tracksOf(mediaId.substring(0, hash))) if (t.source != TrackSource.missing) t];
     if (index < 0 || index >= list.length) return null;
     return (list, index);
   }
