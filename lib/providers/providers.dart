@@ -253,6 +253,9 @@ class AppSettings {
   /// Rename downloads tagged in romaji to their Japanese names (iTunes Japan).
   final bool nativeNamesOnDownload;
 
+  /// 1.28.0: 開發人員選項 shown (關於, version tapped 7 times).
+  final bool devOptions;
+
   /// Home shortcuts (「liked」, 「podcast」, 「playlist:3」, 「album:名」): pinned
   /// ones first in this order; hidden ones not shown.
   final List<String> homePinned;
@@ -308,6 +311,7 @@ class AppSettings {
     this.lyricsInCar = true,
     this.lyricsOnDownload = true,
     this.nativeNamesOnDownload = true,
+    this.devOptions = false,
     this.homePinned = const [],
     this.homeHidden = const {},
     this.iconFollowTheme = false,
@@ -352,6 +356,7 @@ class AppSettings {
     bool? lyricsInCar,
     bool? lyricsOnDownload,
     bool? nativeNamesOnDownload,
+    bool? devOptions,
     List<String>? homePinned,
     Set<String>? homeHidden,
     bool? iconFollowTheme,
@@ -394,6 +399,7 @@ class AppSettings {
         lyricsInCar: lyricsInCar ?? this.lyricsInCar,
         lyricsOnDownload: lyricsOnDownload ?? this.lyricsOnDownload,
         nativeNamesOnDownload: nativeNamesOnDownload ?? this.nativeNamesOnDownload,
+        devOptions: devOptions ?? this.devOptions,
         homePinned: homePinned ?? this.homePinned,
         homeHidden: homeHidden ?? this.homeHidden,
         iconFollowTheme: iconFollowTheme ?? this.iconFollowTheme,
@@ -448,6 +454,7 @@ class AppSettings {
       lyricsInCar: (m['lyrics_in_car'] ?? m['lyrics_in_metadata']) != 'false',
       lyricsOnDownload: m['lyrics_on_download'] != 'false',
       nativeNamesOnDownload: m['original_names_on_download'] != 'false',
+      devOptions: m[SettingsNotifier.devOptionsKey] == 'true',
       homePinned: _keys(m['home_pinned']),
       homeHidden: _keys(m['home_hidden']).toSet(),
       iconFollowTheme: m['icon_follow_theme'] == 'true',
@@ -642,6 +649,13 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setPodcastSideKeys(PodcastSideKeys v) {
     state = state.copyWith(podcastSideKeys: v);
     _db.setSetting(OuoAudioHandler.sideKeysKey, v.name);
+  }
+
+  static const devOptionsKey = 'dev_options';
+
+  void setDevOptions(bool v) {
+    state = state.copyWith(devOptions: v);
+    _db.setSetting(devOptionsKey, '$v');
   }
 
   void setNativeNamesOnDownload(bool v) {

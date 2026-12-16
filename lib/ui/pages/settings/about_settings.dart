@@ -7,6 +7,7 @@ import '../../../config/version.dart';
 import '../../../providers/providers.dart';
 import '../../../services/bug_report.dart';
 import '../../../services/updater.dart';
+import '../../widgets/dialogs.dart';
 import '../../widgets/links.dart';
 import '../../widgets/update_dialog.dart';
 import '../onboarding_page.dart' show showWhatsNew;
@@ -25,6 +26,31 @@ class AboutSettingsPage extends ConsumerStatefulWidget {
 
 class _AboutSettingsPageState extends ConsumerState<AboutSettingsPage> {
   bool _checking = false;
+  int _taps = 0;
+  DateTime? _lastTap;
+
+  /// 1.28.0: the version tapped 7 times opens 開發人員選項 (like Android).
+  void _tapVersion() {
+    final s = ref.read(settingsProvider);
+    if (s.devOptions) {
+      toast(context, '開發人員選項已開啟');
+      return;
+    }
+    final now = DateTime.now();
+    if (_lastTap == null || now.difference(_lastTap!) > const Duration(seconds: 2)) _taps = 0;
+    _lastTap = now;
+    _taps++;
+    final left = devTaps - _taps;
+    if (left <= 0) {
+      _taps = 0;
+      ref.read(settingsProvider.notifier).setDevOptions(true);
+      toast(context, '已開啟開發人員選項');
+    } else if (left <= 3) {
+      toast(context, '再 $left 下');
+    }
+  }
+
+  static const devTaps = 7;
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +61,7 @@ class _AboutSettingsPageState extends ConsumerState<AboutSettingsPage> {
         leading: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.asset(appIconDark, width: 40, height: 40)),
         title: const Text('OuOPlayer'),
         subtitle: const Text('版本 $appVersion'),
+        onTap: _tapVersion,
       ),
       SettingTile(
         action: '開啟',

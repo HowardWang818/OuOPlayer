@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +19,8 @@ import 'theme/looks.dart';
 import 'services/car_browser.dart';
 import 'services/desktop_tray.dart';
 import 'services/audio_handler.dart';
+import 'services/debug_log.dart';
+import 'services/session_commands.dart';
 import 'services/artist_merge.dart';
 import 'services/library_scanner.dart';
 import 'services/listen_link.dart' show LinkInbox;
@@ -41,9 +44,22 @@ Future<void> main(List<String> args) async {
 
   final db = await AppDatabase.open();
   final settings = await AppSettings.load(db);
-  final handler = await AudioService.init(
+  // 1.28.0 開發人員選項: errors that didn't crash, kept for 錯誤紀錄.
+  await DebugLog.init();
+  final flutterError = FlutterError.onError;
+  FlutterError.onError = (d) {
+    DebugLog.error(d.exception, d.stack);
+    flutterError?.call(d);
+  };
+  PlatformDispatcher.instance.onError = (e, st) {
+    DebugLog.error(e, st);
+    return false;
+  };
+  late final OuoAudioHandler handler;
+  await AudioService.init(
     // A media button may press play before the providers below exist.
-    builder: () => OuoAudioHandler(db)..expectBeforePlay(),
+    // What the session hands over goes through SessionCommands (播放紀錄).
+    builder: () => SessionCommands(handler = OuoAudioHandler(db)..expectBeforePlay()),
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'com.ouo.ouoplayer.audio',
       androidNotificationChannelName: 'OuOPlayer 播放',

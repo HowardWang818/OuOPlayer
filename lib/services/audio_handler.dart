@@ -11,6 +11,7 @@ import 'package:rxdart/rxdart.dart' show BehaviorSubject, ValueStream;
 import '../data/db/database.dart';
 import '../data/models/track.dart';
 import 'car_browser.dart';
+import 'debug_log.dart';
 import 'preview_return.dart';
 
 /// Bridges just_audio to audio_service so playback shows up in the Android
@@ -371,19 +372,40 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   /// another player taking over for good, ends it.
   bool _resumeAfterInterruption = false;
 
+  /// 1.28.0 播放紀錄: who the next play / pause / stop comes from
+  /// ([SessionCommands], an interruption, the sleep timer…); none = the app.
+  String? cause;
+
+  String _takeCause() {
+    final c = cause ?? 'App';
+    cause = null;
+    return c;
+  }
+
+  static String _kind(AudioInterruptionType t) => switch (t) {
+        AudioInterruptionType.pause => '暫時',
+        AudioInterruptionType.duck => '壓低音量',
+        AudioInterruptionType.unknown => '長期',
+      };
+
   /// Something else wants the sound. A pause of our own used to clear the
   /// player's own 'was interrupted' mark, so it never went on afterwards.
   Future<void> onInterruption(AudioInterruptionEvent e) async {
+    DebugLog.play.add('系統打斷${e.begin ? '開始' : '結束'}（${_kind(e.type)}）${player.playing ? '，播放中' : ''}');
     if (e.type == AudioInterruptionType.duck) return;
     if (e.begin) {
       final was = player.playing || _waitingToPlay;
+      cause = '系統打斷';
       await pause(fade: false);
       _resumeAfterInterruption = was && e.type == AudioInterruptionType.pause;
       return;
     }
     final resume = _resumeAfterInterruption && e.type == AudioInterruptionType.pause;
     _resumeAfterInterruption = false;
-    if (resume && !player.playing) await _play();
+    if (resume && !player.playing) {
+      DebugLog.play.add('打斷結束 → 接著播');
+      await _play();
+    }
   }
 
   Track? get nextTrack {
@@ -396,16 +418,27 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     await session.configure(const AudioSessionConfiguration.music());
     // Headphones unplugged / Bluetooth disconnected → pause.
     // No fade here: the sound must stop before it comes out of the speaker.
-    session.becomingNoisyEventStream.listen((_) => pause(fade: false));
+    session.becomingNoisyEventStream.listen((_) {
+      DebugLog.play.add('音訊輸出改變（耳機拔掉／藍牙斷線）');
+      cause = '音訊輸出改變';
+      pause(fade: false);
+    });
     session.interruptionEventStream.listen(onInterruption);
 
-    player.playbackEventStream.listen(_broadcastState, onError: (Object e, StackTrace st) {});
+    player.playbackEventStream.listen(_broadcastState, onError: (Object e, StackTrace st) {
+      DebugLog.play.add('播放器錯誤：$e');
+      DebugLog.error(e, st);
+    });
+    player.processingStateStream.distinct().listen((s) {
+      if (s == ProcessingState.completed || s == ProcessingState.idle) DebugLog.play.add('播放器：${s.name}');
+    });
     // Pressing play or pause counts at once: even a few seconds' play is the
     // last play (接續播放 compares devices by it).
     var wasPlaying = false;
     player.playingStream.listen((on) {
       if (on == wasPlaying) return;
       wasPlaying = on;
+      DebugLog.play.add(on ? '播放器：播放中' : '播放器：停了');
       // A preview is not a play: 接續播放 doesn't go by it.
       if (_previewing) return;
       lastPlayedAt = DateTime.now();
@@ -1480,6 +1513,7 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   // ---------- audio_service overrides ----------
   @override
   Future<void> play() async {
+    DebugLog.play.add('播放 ← ${_takeCause()}');
     _resumeAfterInterruption = false;
     final asks = _beforePlay != null || _beforePlaySet != null;
     if (asks && !player.playing && !_previewing) {
@@ -1544,6 +1578,7 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   /// Fades out first (unless [fade] is false, e.g. headphones unplugged).
   @override
   Future<void> pause({bool fade = true}) async {
+    DebugLog.play.add('暫停 ← ${_takeCause()}${player.playing ? '' : '（本來就沒在播）'}');
     _resumeAfterInterruption = false;
     _cancelPlay();
     if (fade && fadeMs > 0 && player.playing) {
@@ -1558,6 +1593,7 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   @override
   Future<void> stop() async {
+    DebugLog.play.add('停止 ← ${_takeCause()}');
     _cancelPlay();
     await saveSession();
     await player.stop();

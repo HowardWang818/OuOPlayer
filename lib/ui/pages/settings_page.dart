@@ -14,6 +14,7 @@ import '../../services/app_icon.dart';
 import '../../services/updater.dart';
 import 'settings/about_settings.dart';
 import 'settings/appearance_settings.dart';
+import 'settings/developer_settings.dart';
 import 'settings/devices_settings.dart';
 import 'settings/download_settings.dart';
 import 'settings/general_settings.dart';
@@ -52,7 +53,7 @@ Future<void> rescanLibrary(BuildContext context, WidgetRef ref) async {
 }
 
 /// The categories of 設定 (the settings are inside each one).
-List<({IconData icon, String title, String subtitle, Widget page})> get _sections => [
+List<({IconData icon, String title, String subtitle, Widget page})> _sections(bool dev) => [
       (
         icon: Icons.tune,
         title: '一般',
@@ -84,21 +85,24 @@ List<({IconData icon, String title, String subtitle, Widget page})> get _section
       // After 快捷鍵 (Windows) / 儲存空間 (phone): set once, looked at now and then.
       (icon: Icons.palette_outlined, title: '外觀', subtitle: '深色／淺色、顏色主題、播放頁、清單密度、圓角、歌名字體${AppIcon.supported ? '、App 圖示' : ''}', page: const AppearanceSettingsPage()),
       (icon: Icons.info_outline, title: '關於與更新', subtitle: '版本 $appVersion${Updater.supported ? ' • 檢查更新' : ''}', page: const AboutSettingsPage()),
+      // 1.28.0: shown once the version in 關於 was tapped 7 times.
+      if (dev) (icon: Icons.developer_mode, title: '開發人員選項', subtitle: '播放紀錄、錯誤紀錄、裝置資訊、聲音狀態', page: const DeveloperSettingsPage()),
     ];
 
 /// 設定. Phone: one row per category (like Spotify), the settings inside.
 /// Windows: everything on one page, with a contents list on the left.
-class SettingsPage extends StatelessWidget {
+class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    if (Platform.isWindows) return const _OnePageSettings();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dev = ref.watch(settingsProvider.select((s) => s.devOptions));
+    if (Platform.isWindows) return _OnePageSettings(key: ValueKey(dev), dev: dev);
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     return Scaffold(
       appBar: AppBar(title: const Text('設定')),
       body: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
-        for (final s in _sections) ...[
+        for (final s in _sections(dev)) ...[
           if (s.title == '關於與更新') const Divider(),
           ListTile(
             leading: Icon(s.icon),
@@ -114,14 +118,15 @@ class SettingsPage extends StatelessWidget {
 }
 
 class _OnePageSettings extends StatefulWidget {
-  const _OnePageSettings();
+  const _OnePageSettings({super.key, required this.dev});
+  final bool dev;
 
   @override
   State<_OnePageSettings> createState() => _OnePageSettingsState();
 }
 
 class _OnePageSettingsState extends State<_OnePageSettings> {
-  final _sectionsNow = _sections;
+  late final _sectionsNow = _sections(widget.dev);
   late final _keys = [for (final _ in _sectionsNow) GlobalKey()];
   final _list = GlobalKey();
   int _current = 0;

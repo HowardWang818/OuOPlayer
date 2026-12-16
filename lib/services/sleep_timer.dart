@@ -87,6 +87,7 @@ class SleepTimerNotifier extends Notifier<SleepTimerState?> {
     final volume = _savedVolume;
     _stopInternals();
     state = null;
+    _handler.cause = '睡眠計時器';
     await _handler.pause();
     if (volume != null) await _handler.player.setVolume(volume);
     // Pausing right as the next track starts can leave the notification and

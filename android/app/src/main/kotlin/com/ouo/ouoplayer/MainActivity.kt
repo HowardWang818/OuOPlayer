@@ -26,6 +26,7 @@ class MainActivity : AudioServiceActivity() {
         widget = PlayerWidgetPlugin(applicationContext, messenger)
         UpdatePlugin(applicationContext, messenger)
         IconPlugin(applicationContext, messenger)
+        DevicePlugin(applicationContext, messenger)
         shortcuts = ShortcutsPlugin(applicationContext, messenger).also {
             it.pending = intent?.getStringExtra(ShortcutsPlugin.EXTRA)
         }
@@ -114,6 +115,13 @@ class MainActivity : AudioServiceActivity() {
                 if (call.method == "initialText") {
                     result.success(pendingShare)
                     pendingShare = null
+                } else if (call.method == "text") {
+                    // 1.28.0 開發人員選項: the logs, as text.
+                    val send = Intent(Intent.ACTION_SEND)
+                        .setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, call.argument<String>("text"))
+                    startActivity(Intent.createChooser(send, null))
+                    result.success(true)
                 } else if (call.method == "image") {
                     // 分享 card: a PNG in cache/share, sent to the app the user picks.
                     try {
