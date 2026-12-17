@@ -35,7 +35,7 @@ class SessionCommands extends CompositeAudioHandler {
 
   @override
   Future<void> click([MediaButton button = MediaButton.media]) {
-    _note('按鍵 ${button.name}');
+    _note('按鍵 ${switch (button) { MediaButton.media => '播放／暫停', MediaButton.next => '下一首', MediaButton.previous => '上一首' }}');
     handler.cause = from;
     return super.click(button).whenComplete(() => handler.cause = null);
   }

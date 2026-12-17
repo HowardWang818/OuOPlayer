@@ -39,16 +39,8 @@ class MainActivity : AudioServiceActivity() {
         // for the same reason.
         // "ouo/network" is third_party/ouo_network's: it has to answer without
         // this activity too (the media service can start the app).
-        // 回報問題: the phone model and Android version for the report.
-        MethodChannel(messenger, "ouo/device").setMethodCallHandler { call, result ->
-            if (call.method != "info") return@setMethodCallHandler result.notImplemented()
-            result.success(
-                mapOf(
-                    "model" to "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
-                    "os" to "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
-                ),
-            )
-        }
+        // "ouo/device" (回報問題, 開發人員選項) is DevicePlugin's: one handler
+        // only — a second one here replaced it (1.28.1).
         // 不受省電限制: off the battery optimisation list, so power saving
         // doesn't cut the network while the app is in the background.
         MethodChannel(messenger, "ouo/power").setMethodCallHandler { call, result ->

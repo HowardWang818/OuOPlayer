@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'data/models/track.dart';
 import 'providers/providers.dart';
+import 'services/debug_log.dart';
 import 'services/app_icon.dart';
 import 'services/download_notifier.dart';
 import 'services/download_service.dart';
@@ -322,7 +323,9 @@ final playbackSettingsProvider = Provider<void>((ref) {
 final shareIntentProvider = Provider<void>((ref) {
   if (!Platform.isAndroid) return;
   // Needed for the playback and download notifications on Android 13+.
-  Permission.notification.request();
+  // 1.28.1: not while the car started the app without a screen (nothing to
+  // ask on; it failed) — the next time the screen is open.
+  askNotificationPermission();
   const channel = MethodChannel('ouo/share');
   Future<void> handle(String? text) async {
     final url = RegExp(r'https?://\S+').firstMatch(text ?? '')?.group(0);
@@ -431,3 +434,26 @@ final bluetoothAutomationProvider = Provider<void>((ref) {
   });
   ref.onDispose(sub.cancel);
 });
+
+/// Asks for the notification permission once the app has a screen: started
+/// by the car or a media button, it waits until the app is opened.
+void askNotificationPermission() {
+  Future<void> ask() async {
+    try {
+      await Permission.notification.request();
+    } catch (e, st) {
+      DebugLog.error(e, st);
+    }
+  }
+
+  if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+    unawaited(ask());
+    return;
+  }
+  late final AppLifecycleListener listener;
+  listener = AppLifecycleListener(onStateChange: (state) {
+    if (state != AppLifecycleState.resumed) return;
+    listener.dispose();
+    unawaited(ask());
+  });
+}

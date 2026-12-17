@@ -8,7 +8,10 @@ import android.os.Build
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
-/** 1.28.0 開發人員選項: the phone's model and where the sound goes now. */
+/**
+ * The phone's model and where the sound goes now: 回報問題 and 開發人員選項.
+ * Every value of "info" is text (回報問題 reads it as Map<String, String>).
+ */
 class DevicePlugin(private val context: Context, messenger: BinaryMessenger) {
     init {
         MethodChannel(messenger, "ouo/device").setMethodCallHandler { call, result ->
@@ -17,8 +20,9 @@ class DevicePlugin(private val context: Context, messenger: BinaryMessenger) {
                     "info" -> result.success(
                         mapOf(
                             "model" to "${Build.MANUFACTURER} ${Build.MODEL}",
+                            "os" to "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
                             "android" to Build.VERSION.RELEASE,
-                            "sdk" to Build.VERSION.SDK_INT,
+                            "sdk" to "${Build.VERSION.SDK_INT}",
                         )
                     )
                     "output" -> result.success(output())

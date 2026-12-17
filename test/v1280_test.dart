@@ -85,7 +85,7 @@ void main() {
       await wait(100);
       final lines = play();
       expect(lines, contains('車子／通知列／耳機：下一首'));
-      expect(lines, contains('車子／通知列／耳機：按鍵 media'));
+      expect(lines, contains('車子／通知列／耳機：按鍵 播放／暫停'));
       expect(lines, contains('暫停 ← 車子／通知列／耳機'));
       expect(lines.any((l) => l.startsWith('播放器：')), isTrue);
       // The cause is used up: the app's own pause afterwards is the app's.
