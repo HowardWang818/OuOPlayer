@@ -170,9 +170,9 @@ void main() {
       await wait(300);
       expect(await h.carConnected(), isFalse);
       expect(h.currentTrack?.uri, episode('a').uri);
-      expect(read('lib/providers/providers.dart'),
-          contains('carMusic: CarMusic.values.where((c) => c.name == m[OuoAudioHandler.carMusicKey]).firstOrNull ?? CarMusic.off,'));
-      expect(read('lib/providers/providers.dart'), contains('this.carMusic = CarMusic.off,'));
+      // 1.28.2: kept as the stored string (a list's key can be picked too).
+      expect(read('lib/providers/providers.dart'), contains("carMusic: m[OuoAudioHandler.carMusicKey] ?? 'off',"));
+      expect(read('lib/providers/providers.dart'), contains("this.carMusic = 'off',"));
     });
 
     test('選了音樂庫或播放清單才切換', () async {
@@ -181,14 +181,15 @@ void main() {
       await wait(300);
       // Nothing to go back to here, but it is no longer turned away as off.
       final src = read('lib/services/audio_handler.dart');
-      expect(src, contains("if (mode != 'library' && mode != 'list') return false;"));
-      expect(src, contains("if (mode == 'library') {"));
+      // 1.28.2: a list's own queue can be picked too.
+      expect(src, contains("if (mode != 'library' && mode != 'list' && !listMode) return false;"));
+      expect(src, contains("if (mode == 'library' || listMode) {"));
     });
 
-    test('一行下拉選單：不開啟／音樂庫／播放清單', () {
-      expect(CarMusic.values.map((c) => c.label), ['不開啟', '音樂庫', '播放清單']);
+    test('一行下拉選單（1.28.2 改名：不選擇／音樂庫／上次的佇列）', () {
+      expect(CarMusic.values.map((c) => c.label), ['不選擇', '音樂庫', '上次的佇列']);
       final s = read('lib/ui/pages/settings/devices_settings.dart');
-      expect(s, contains('DropdownButton<CarMusic>('));
+      expect(s, contains('DropdownButton<String>('));
       expect(s, isNot(contains('切回時播放')));
     });
   });

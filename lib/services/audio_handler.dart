@@ -1325,8 +1325,14 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   DateTime? _carMusicAt;
 
-  /// 1.27.4 連上車子時切回音樂: off (unset) / library / list.
+  /// 1.27.4 連上車子時切回音樂: off (unset) / library / list; 1.28.2 also a
+  /// list's own queue, 'favorites' or `playlist:<id>` (see [carList]).
   static const carMusicKey = 'car_music_mode';
+
+  /// 1.28.2 連上車子時切回音樂 to a list ([ListQueues.carPlay]): its own queue
+  /// at its song and second; false when the list is gone or has nothing to
+  /// play.
+  Future<bool> Function(String key, {required bool play})? carList;
 
   /// 連上車子時切回音樂: called when Android Auto connects (or first browses
   /// the app). If a podcast is up, its place is saved and music comes on;
@@ -1341,12 +1347,15 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     final settings = await _db.allSettings();
     // 1.27.4: one setting, off unless picked (the old two aren't read).
     final mode = settings[carMusicKey];
-    if (mode != 'library' && mode != 'list') return false;
+    final listMode = mode == 'favorites' || (mode?.startsWith('playlist:') ?? false);
+    if (mode != 'library' && mode != 'list' && !listMode) return false;
     final t = currentTrack;
     if (t != null && t.source != TrackSource.podcast) return false;
     final playing = player.playing;
     if (t != null) await _savePodcast();
-    if (mode == 'library') {
+    if (listMode && await (carList?.call(mode!, play: playing) ?? Future.value(false))) return true;
+    // 1.28.2: a list gone (or with nothing to play) → the library instead.
+    if (mode == 'library' || listMode) {
       final all = [for (final s in await _db.tracks()) if (s.fileExists) s];
       if (all.isNotEmpty) {
         await playTracks(all, shuffle: true, play: playing, unheardFirst: true);

@@ -153,15 +153,23 @@ enum NormalizeLevel {
 
 const podcastSpeeds = OuoAudioHandler.podcastSpeeds;
 
-/// 1.27.4 連上車子時切回音樂 (the name is what is stored).
+/// 1.27.4 連上車子時切回音樂 (the name is what is stored). 1.28.2: the
+/// setting can also be a list's own queue ([carMusicFavorites] or
+/// `playlist:<id>`), so it is kept as the stored string.
 enum CarMusic {
-  off('不開啟'),
+  off('不選擇'),
   library('音樂庫'),
-  list('播放清單');
+  list('上次的佇列');
 
   const CarMusic(this.label);
   final String label;
 }
+
+/// 1.28.2 連上車子時切回音樂 → 已按讚的歌曲 (ListQueues.favorites).
+const carMusicFavorites = 'favorites';
+
+/// 1.28.2: a list's queue picked for 連上車子時切回音樂.
+bool isCarMusicList(String? v) => v == carMusicFavorites || (v?.startsWith('playlist:') ?? false);
 const seekSecondOptions = [10, 15, 30];
 
 /// 1.27.8 Podcast 左右鍵: what sits either side of play in the car and the
@@ -180,10 +188,12 @@ class AppSettings {
   final String downloadDir;
   final bool btAutoPlay;
 
-  /// 1.27.4 連上車子時切回音樂 (see OuoAudioHandler.carConnected): 不開啟
-  /// (default), 音樂庫 (the whole library shuffled, unplayed songs first) or
-  /// 播放清單 (the last music queue).
-  final CarMusic carMusic;
+  /// 1.27.4 連上車子時切回音樂 (see OuoAudioHandler.carConnected), as
+  /// stored: a [CarMusic] name — off 不選擇 (default), library 音樂庫 (the
+  /// whole library shuffled, unplayed songs first), list 上次的佇列 (the last
+  /// music queue) — or, 1.28.2, a list's own queue: [carMusicFavorites] or
+  /// `playlist:<id>`.
+  final String carMusic;
 
   /// 1.27.8 Podcast 左右鍵 (倒退／快轉 by default).
   final PodcastSideKeys podcastSideKeys;
@@ -282,7 +292,7 @@ class AppSettings {
     required this.musicDirs,
     required this.downloadDir,
     required this.btAutoPlay,
-    this.carMusic = CarMusic.off,
+    this.carMusic = 'off',
     this.podcastSideKeys = PodcastSideKeys.seek,
     this.syncResume = true,
     required this.ytFormat,
@@ -327,7 +337,7 @@ class AppSettings {
     List<String>? musicDirs,
     String? downloadDir,
     bool? btAutoPlay,
-    CarMusic? carMusic,
+    String? carMusic,
     PodcastSideKeys? podcastSideKeys,
     bool? syncResume,
     String? ytFormat,
@@ -423,7 +433,7 @@ class AppSettings {
       musicDirs: m['music_dirs'] != null ? (jsonDecode(m['music_dirs']!) as List).cast<String>() : defaults.music,
       downloadDir: m['download_dir'] ?? defaults.download,
       btAutoPlay: m['bt_autoplay'] != 'false',
-      carMusic: CarMusic.values.where((c) => c.name == m[OuoAudioHandler.carMusicKey]).firstOrNull ?? CarMusic.off,
+      carMusic: m[OuoAudioHandler.carMusicKey] ?? 'off',
       podcastSideKeys: PodcastSideKeys.values.where((k) => k.name == m[OuoAudioHandler.sideKeysKey]).firstOrNull ?? PodcastSideKeys.seek,
       syncResume: m['sync_resume'] != 'false',
       // M4A by default: usually no re-encoding, so much faster than MP3.
@@ -641,9 +651,10 @@ class SettingsNotifier extends Notifier<AppSettings> {
     _db.setSetting('sync_resume', '$v');
   }
 
-  void setCarMusic(CarMusic v) {
+  /// [v]: a [CarMusic] name, [carMusicFavorites] or `playlist:<id>`.
+  void setCarMusic(String v) {
     state = state.copyWith(carMusic: v);
-    _db.setSetting(OuoAudioHandler.carMusicKey, v.name);
+    _db.setSetting(OuoAudioHandler.carMusicKey, v);
   }
 
   void setPodcastSideKeys(PodcastSideKeys v) {

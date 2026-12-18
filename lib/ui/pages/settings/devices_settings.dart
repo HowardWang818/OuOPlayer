@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../data/models/track.dart';
 import '../../../providers/providers.dart';
 import '../devices_page.dart';
 import 'section_page.dart';
@@ -28,19 +29,13 @@ class DevicesSettingsPage extends ConsumerWidget {
         trailing: const Icon(Icons.chevron_right),
         onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const DevicesPage())),
       ),
-      // 1.27.4: one row, its choices in a drop-down (不開啟 by default).
+      // 1.27.4: one row, its choices in a drop-down (不選擇 by default).
+      // 1.28.2: also 已按讚的歌曲 and each playlist (its own queue).
       ListTile(
         leading: const Icon(Icons.directions_car_filled_outlined),
         title: const Text('連上車子時切回音樂'),
         subtitle: const Text('在別處聽 Podcast 後連上 Android Auto，記下 Podcast 聽到哪，改播音樂'),
-        trailing: DropdownButton<CarMusic>(
-          value: s.carMusic,
-          underline: const SizedBox.shrink(),
-          items: [for (final c in CarMusic.values) DropdownMenuItem(value: c, child: Text(c.label))],
-          onChanged: (v) {
-            if (v != null) n.setCarMusic(v);
-          },
-        ),
+        trailing: _CarMusicMenu(value: s.carMusic, onChanged: n.setCarMusic),
       ),
       // 1.27.8: what sits either side of play while an episode plays.
       ListTile(
@@ -75,5 +70,48 @@ class DevicesSettingsPage extends ConsumerWidget {
         ),
       ),
     ]);
+  }
+}
+
+/// 1.28.2 連上車子時切回音樂: 不選擇／音樂庫／上次的佇列／已按讚的歌曲／
+/// each playlist. A list no longer there shows as 音樂庫 (what the car then
+/// plays); long names are cut short.
+class _CarMusicMenu extends ConsumerWidget {
+  const _CarMusicMenu({required this.value, required this.onChanged});
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  static const maxWidth = 150.0;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lists = ref.watch(playlistsProvider).value;
+    final choices = <(String, String)>[
+      for (final c in CarMusic.values) (c.name, c.label),
+      (carMusicFavorites, '已按讚的歌曲'),
+      for (final p in lists ?? const <Playlist>[]) ('playlist:${p.id}', p.name),
+    ];
+    final String? shown;
+    if (choices.any((c) => c.$1 == value)) {
+      shown = value;
+    } else if (!isCarMusicList(value)) {
+      shown = CarMusic.off.name;
+    } else {
+      // Playlists still loading: nothing shown yet; else the list is gone.
+      shown = lists == null ? null : CarMusic.library.name;
+    }
+    Widget label(String text) => ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: maxWidth),
+          child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
+        );
+    return DropdownButton<String>(
+      value: shown,
+      underline: const SizedBox.shrink(),
+      items: [for (final c in choices) DropdownMenuItem(value: c.$1, child: label(c.$2))],
+      selectedItemBuilder: (_) => [for (final c in choices) Align(alignment: Alignment.centerRight, child: label(c.$2))],
+      onChanged: (v) {
+        if (v != null) onChanged(v);
+      },
+    );
   }
 }

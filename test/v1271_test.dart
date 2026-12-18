@@ -81,7 +81,7 @@ void main() {
 
   test('音樂庫空的：退回上次的佇列', () {
     final src = File('lib/services/audio_handler.dart').readAsStringSync();
-    final lib = src.indexOf("if (mode == 'library') {");
+    final lib = src.indexOf("if (mode == 'library' || listMode) {");
     expect(lib, greaterThan(0));
     expect(src.indexOf('if (all.isNotEmpty) {', lib), greaterThan(lib));
     expect(src.indexOf("return _restore('last_music_session', autoPlay: playing);", lib), greaterThan(lib));

@@ -165,7 +165,8 @@ class ListQueues {
         ..onSave = _onSave
         ..onNewQueue = _onNewQueue
         ..roundFor = _roundFor
-        ..onListShuffle = _onListShuffle;
+        ..onListShuffle = _onListShuffle
+        ..carList = carPlay;
       _subs = [
         handler.player.currentIndexStream.distinct().listen((_) => _capture(action: true)),
         handler.player.playingStream.distinct().skip(1).listen((on) => _capture(action: !on)),
@@ -275,6 +276,17 @@ class ListQueues {
     }
     final (q, byKey) = await _queueFor(key, shown);
     await _load2(key, q, byKey);
+  }
+
+  /// 1.28.2 連上車子時切回音樂 → this list: its own queue at its song and
+  /// second, as its big play button would. [play]: start playing (it was
+  /// playing before). False when the list is gone or has nothing to play.
+  Future<bool> carPlay(String key, {required bool play}) async {
+    final shown = await tracksOf(key);
+    if (shown.isEmpty) return false;
+    final (q, byKey) = await _queueFor(key, shown);
+    await _load2(key, q, byKey, play: play);
+    return handler.queueSource == key && handler.queueTracks.isNotEmpty;
   }
 
   /// A song of the list tapped: from there, the queue's order as it is.
