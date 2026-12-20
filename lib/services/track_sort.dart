@@ -1,4 +1,5 @@
 import '../data/models/track.dart';
+import 'sync2/merge.dart' show songKey;
 
 /// How a list of songs is shown. [custom] keeps the list's own order (a
 /// playlist's arrangement, an album's track numbers…).
@@ -8,7 +9,10 @@ enum TrackSortKey {
   artist('歌手'),
   album('專輯'),
   added('加入日期'),
-  duration('長度');
+  duration('長度'),
+
+  /// 1.29.0: songs with an MV here first (each part in the list's own order).
+  mv('有MV');
 
   const TrackSortKey(this.label);
   final String label;
@@ -31,8 +35,9 @@ class TrackSort {
   }
 
   /// Positions of [tracks] in display order. Ties keep the original order;
-  /// songs with no length go last either way.
-  List<int> order(List<Track> tracks) {
+  /// songs with no length go last either way. [withMv]: the song keys
+  /// (songKey) that have an MV here, for [TrackSortKey.mv].
+  List<int> order(List<Track> tracks, {Set<String> withMv = const {}}) {
     final idx = List.generate(tracks.length, (i) => i);
     if (key == TrackSortKey.custom) return descending ? idx.reversed.toList() : idx;
     int cmp(int a, int b) {
@@ -43,6 +48,7 @@ class TrackSort {
         TrackSortKey.album => _text(x.album, y.album),
         TrackSortKey.added => x.addedAt.compareTo(y.addedAt),
         TrackSortKey.duration => _nullsLast(x.durationMs, y.durationMs),
+        TrackSortKey.mv => (withMv.contains(songKey(y.title, y.artist)) ? 1 : 0) - (withMv.contains(songKey(x.title, x.artist)) ? 1 : 0),
         TrackSortKey.custom => 0,
       };
       return c;

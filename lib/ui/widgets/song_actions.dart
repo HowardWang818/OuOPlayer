@@ -19,6 +19,8 @@ import 'edit_track_dialog.dart';
 import 'export_sheet.dart';
 import 'folder_actions.dart';
 import 'manage_media_tile.dart' show offerAllFilesAccess;
+import 'mv_panel.dart' show downloadMvsFor, pickMv, removeMv;
+import '../../services/mv/mv_service.dart' show mvKeyOf;
 import 'track_tile.dart' show deleteTrackFiles, removalLines;
 
 /// One entry of the song menu.
@@ -50,6 +52,10 @@ List<SongAction> songActions(WidgetRef ref, List<Track> tracks, {String? removeL
   String e(String s) => many ? '$s（${episodes.length} 集）' : s;
   final progress = ref.read(podcastProgressProvider).value ?? const {};
   final finished = episodes.where((t) => progress[t.uri]?.finished ?? false).length;
+  // 1.29.0 MV: songs here without one, and (one song) one to delete.
+  final mvKeys = ref.read(mvKeysProvider);
+  final songs = tracks.where(_isLocal).toList();
+  final noMv = songs.where((t) => !mvKeys.contains(mvKeyOf(t))).length;
   return [
     const SongAction('queue', '加入佇列'),
     // A playlist plays its episodes offline: only downloaded ones go in.
@@ -75,6 +81,8 @@ List<SongAction> songActions(WidgetRef ref, List<Track> tracks, {String? removeL
       SongAction('move', n('移到資料夾…')),
       SongAction('lyrics', n('找歌詞')),
       SongAction('native', n('找原文歌名')),
+      if (noMv > 0) SongAction('mv_download', many ? '下載 MV（$noMv 首）' : '下載 MV'),
+      if (!many && noMv == 0) const SongAction('mv_delete', '刪除 MV', danger: true),
       SongAction('hide', n('從音樂庫隱藏')),
       SongAction('delete', n(ref.read(settingsProvider).deletePermanently ? '永久刪除檔案' : '刪除檔案'), danger: true),
     ],
@@ -157,6 +165,15 @@ Future<bool> runSongAction(BuildContext context, WidgetRef ref, String id, List<
       if (context.mounted) toast(context, '已隱藏${local.length == 1 ? '' : ' ${local.length} 首'}');
     case 'delete':
       return deleteTrackFiles(context, ref, local);
+    case 'mv_download':
+      // One song: picked from YT Music's videos; several: each one's own MV.
+      if (local.length == 1) {
+        await pickMv(context, ref, local.single);
+      } else {
+        await downloadMvsFor(context, ref, local);
+      }
+    case 'mv_delete':
+      if (local.length == 1) await removeMv(context, ref, local.single);
     case 'ep_download':
       final feedUrl = episodes.length == 1 ? await d.feedUrlOf(episodes.single) : null;
       if (!context.mounted) return false;

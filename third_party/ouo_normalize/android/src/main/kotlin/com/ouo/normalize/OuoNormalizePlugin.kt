@@ -53,6 +53,15 @@ class OuoNormalizePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     main.post { result.success(r?.let { mapOf("lufs" to it.lufs, "peak" to it.peakDb) }) }
                 }
             }
+            // 1.29.0 MV 對齊: [path] decoded into mono 8 kHz PCM at [out].
+            "pcm" -> {
+                val path = call.argument<String>("path") ?: return result.success(false)
+                val outPath = call.argument<String>("out") ?: return result.success(false)
+                worker.execute {
+                    val ok = PcmDecoder.decode(path, outPath)
+                    main.post { result.success(ok) }
+                }
+            }
             else -> result.notImplemented()
         }
     }

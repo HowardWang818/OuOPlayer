@@ -11,6 +11,7 @@ import '../widgets/art_image.dart';
 import '../widgets/blurred_cover.dart';
 import '../widgets/image_viewer.dart';
 import '../widgets/lyrics_view.dart';
+import '../widgets/mv_panel.dart';
 import '../widgets/output_device_chip.dart';
 import '../widgets/player_controls.dart';
 import '../widgets/share_card.dart';
@@ -52,6 +53,13 @@ class NowPlayingPage extends ConsumerWidget {
     final lyricsBg = Color.lerp(color, bg, wide ? 0.45 : 0.35)!;
     final topInk = ThemeData.estimateBrightnessForColor(color) == Brightness.dark ? Colors.white : const Color(0xFF111111);
     final showLyrics = ref.watch(showLyricsProvider);
+    // 1.29.0 🎵／歌詞／📺: which one the page shows.
+    final showMv = ref.watch(showMvProvider);
+    final view = showMv ? 2 : (showLyrics ? 1 : 0);
+    void select(int i) {
+      ref.read(showLyricsProvider.notifier).set(i == 1);
+      ref.read(showMvProvider.notifier).set(i == 2);
+    }
     // Windows: the queue stays on the right.
     final queueBeside = Platform.isWindows && wide;
     final font = ref.watch(songFontProvider);
@@ -126,13 +134,6 @@ class NowPlayingPage extends ConsumerWidget {
       const SizedBox(height: 8),
       Row(children: [
         const Expanded(child: OutputDeviceChip()),
-        IconButton(
-          tooltip: '歌詞',
-          isSelected: showLyrics,
-          icon: const Icon(Icons.lyrics_outlined),
-          selectedIcon: const Icon(Icons.lyrics),
-          onPressed: ref.read(showLyricsProvider.notifier).toggle,
-        ),
         const SleepTimerButton(),
         if (!queueBeside)
           IconButton(
@@ -184,6 +185,7 @@ class NowPlayingPage extends ConsumerWidget {
                 ),
               ]),
             ))),
+            _ViewSwitch(view: view, onSelect: select),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
@@ -191,7 +193,7 @@ class NowPlayingPage extends ConsumerWidget {
                     ? Row(children: [
                         Expanded(
                           child: Column(children: [
-                            Expanded(child: cover),
+                            Expanded(child: showMv ? MvPanel(track: track) : cover),
                             const SizedBox(height: 16),
                             ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: info),
                           ]),
@@ -211,15 +213,21 @@ class NowPlayingPage extends ConsumerWidget {
                       ])
                     : wide
                     ? Row(children: [
-                        Expanded(child: cover),
+                        Expanded(child: showMv ? MvPanel(track: track) : cover),
                         const SizedBox(width: 48),
                         Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: info))),
                         // Desktop: lyrics in a panel on the right.
                         if (showLyrics) ...[const SizedBox(width: 48), Expanded(child: LyricsInk.on(lyricsBg, child: LyricsView(size: lyricsSize)))],
                       ])
                     : Column(children: [
-                        // Phone: lyrics take the cover's place.
-                        Expanded(child: showLyrics ? LyricsInk.on(lyricsBg, child: LyricsView(size: lyricsSize)) : cover),
+                        // Phone: 🎵 the cover, 歌詞, 📺 the MV, side by side (swiped).
+                        Expanded(
+                          child: _ViewPager(view: view, onSwiped: select, pages: [
+                            cover,
+                            LyricsInk.on(lyricsBg, child: LyricsView(size: lyricsSize)),
+                            MvPanel(track: track),
+                          ]),
+                        ),
                         const SizedBox(height: 24),
                         info,
                       ]),
@@ -303,4 +311,70 @@ class PodcastControls extends ConsumerWidget {
       ),
     ]);
   }
+}
+
+/// 1.29.0: 🎵 the cover, 歌詞 the lyrics, 📺 the MV (icons, no words).
+class _ViewSwitch extends StatelessWidget {
+  const _ViewSwitch({required this.view, required this.onSelect});
+  final int view;
+  final ValueChanged<int> onSelect;
+
+  static const _icons = [(Icons.music_note, '歌曲'), (Icons.lyrics_outlined, '歌詞'), (Icons.tv, 'MV')];
+
+  @override
+  Widget build(BuildContext context) {
+    final on = AppTheme.accent(context);
+    final off = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      for (var i = 0; i < _icons.length; i++)
+        IconButton(
+          tooltip: _icons[i].$2,
+          isSelected: view == i,
+          icon: Icon(_icons[i].$1, color: view == i ? on : off),
+          onPressed: () => onSelect(i),
+        ),
+    ]);
+  }
+}
+
+/// Phone: the three side by side; a swipe picks one, as the icons do.
+class _ViewPager extends StatefulWidget {
+  const _ViewPager({required this.view, required this.onSwiped, required this.pages});
+  final int view;
+  final ValueChanged<int> onSwiped;
+  final List<Widget> pages;
+
+  @override
+  State<_ViewPager> createState() => _ViewPagerState();
+}
+
+class _ViewPagerState extends State<_ViewPager> {
+  late final _ctrl = PageController(initialPage: widget.view);
+
+  /// Turning to an icon's page: the pages passed on the way don't count.
+  bool _turning = false;
+
+  @override
+  void didUpdateWidget(_ViewPager old) {
+    super.didUpdateWidget(old);
+    if (_ctrl.hasClients && (_ctrl.page?.round() ?? widget.view) != widget.view) {
+      _turning = true;
+      _ctrl.animateToPage(widget.view, duration: const Duration(milliseconds: 250), curve: Curves.easeOut).whenComplete(() => _turning = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => PageView(
+        controller: _ctrl,
+        onPageChanged: (i) {
+          if (!_turning && i != widget.view) widget.onSwiped(i);
+        },
+        children: widget.pages,
+      );
 }

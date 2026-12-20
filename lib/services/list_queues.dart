@@ -242,7 +242,8 @@ class ListQueues {
       all = await db.favorites();
       sort = (await db.allSettings())['sort_favorites'];
     }
-    final shown = [for (final i in TrackSort.decode(sort).order(all)) all[i]];
+    final mv = {for (final e in (await db.mvs()).values) if (e.downloaded) e.key};
+    final shown = [for (final i in TrackSort.decode(sort).order(all, withMv: mv)) all[i]];
     return [for (final t in shown) if (t.fileExists) t];
   }
 

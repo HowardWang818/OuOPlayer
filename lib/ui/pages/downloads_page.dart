@@ -18,6 +18,7 @@ import '../widgets/cover_progress.dart';
 import '../widgets/download_actions.dart';
 import '../../services/download_match.dart' show isPlaylistUrl;
 import '../../services/download_target.dart';
+import '../../services/mv/mv_service.dart' show mvSizeMb;
 
 /// youtube-dl-gui style downloader: paste URL → pick format → queue with progress.
 class DownloadsPage extends ConsumerStatefulWidget {
@@ -30,6 +31,9 @@ class DownloadsPage extends ConsumerStatefulWidget {
 class _DownloadsPageState extends ConsumerState<DownloadsPage> {
   final _ctrl = TextEditingController();
   bool _playlist = false;
+
+  /// 1.29.0 一起下載 MV.
+  bool _mv = false;
   bool _direct = false;
   String? _toolStatus;
   String? _version;
@@ -86,7 +90,8 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
           format: fmt,
           playlist: _playlist,
           playlistId: single(u) ? target?.playlistId : null,
-          playlistName: single(u) ? target?.name : null);
+          playlistName: single(u) ? target?.name : null,
+          mv: _mv);
     }
     _ctrl.clear();
   }
@@ -173,6 +178,14 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
                 label: const Text('下載整個播放清單'),
                 selected: _playlist,
                 onSelected: (v) => setState(() => _playlist = v),
+              ),
+            // 1.29.0: each song's MV too (很佔空間, said beside it).
+            if (hasYt && !_direct)
+              FilterChip(
+                avatar: const Icon(Icons.tv, size: 18),
+                label: Text(_mv ? '一起下載 MV（很佔空間，一首約 ${mvSizeMb(settings.mvHeight)} MB）' : '一起下載 MV'),
+                selected: _mv,
+                onSelected: (v) => setState(() => _mv = v),
               ),
             FilterChip(
               label: const Text('直接下載檔案'),

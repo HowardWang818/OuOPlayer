@@ -19,6 +19,7 @@ import 'edits.dart';
 import 'merge.dart';
 import 'sync_log.dart';
 import 'plays.dart';
+import 'mv_sync.dart';
 import 'podcast_sync.dart';
 
 /// What one sync did.
@@ -89,11 +90,15 @@ class SyncEngine implements SyncHooks {
         device: _deviceNames[device]));
     plays = PlaySync(db);
     podcasts = PodcastSync(db, drive);
+    mvs = MvSync(db, drive);
   }
 
   late final EditSync edits;
   late final PlaySync plays;
   late final PodcastSync podcasts;
+
+  /// 1.29.0: which MV each song has.
+  late final MvSync mvs;
 
   final AppDatabase db;
   final DriveStore drive;
@@ -546,6 +551,14 @@ class SyncEngine implements SyncHooks {
       if (got > 0) db.notifyChanged();
     }
 
+    // MVs (1.29.0): which video each song has and how it lines up.
+    if (s['sync_mv'] != 'false') {
+      final (out, got) = await mvs.run(me, files);
+      sent += out;
+      received += got;
+      if (got > 0) db.notifyChanged();
+    }
+
     // 外觀主題 (v1.16.0): the one chosen last, on every device that syncs it.
     if (s['sync_theme'] != 'false') {
       final (out, got) = await _syncTheme(me, files);
@@ -692,7 +705,7 @@ class SyncEngine implements SyncHooks {
   /// The other devices' sync files as they are now.
   static String _signature(String me, List<DriveFile> files) => ([
         for (final f in files)
-          if (RegExp(r'^v2-(state|edits|plays|relay|prefs|podcasts)-').hasMatch(f.name) && !f.name.endsWith('-$me.json')) '${f.name}@${f.modified.millisecondsSinceEpoch}',
+          if (RegExp(r'^v2-(state|edits|plays|relay|prefs|podcasts|mv)-').hasMatch(f.name) && !f.name.endsWith('-$me.json')) '${f.name}@${f.modified.millisecondsSinceEpoch}',
       ]..sort())
           .join('|');
 

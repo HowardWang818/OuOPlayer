@@ -22,6 +22,9 @@ class _StoragePageState extends ConsumerState<StoragePage> {
   final _sizes = <CacheKind, int>{};
   bool _busy = false;
 
+  /// 1.29.0: the MVs downloaded here.
+  int? _mv;
+
   @override
   void initState() {
     super.initState();
@@ -33,6 +36,24 @@ class _StoragePageState extends ConsumerState<StoragePage> {
       // The cover cache holds the artist photos' folder: counted apart.
       final size = await folderSize(await cacheDir(k), recursive: k != CacheKind.art);
       if (mounted) setState(() => _sizes[k] = size);
+    }
+    final mv = await ref.read(mvServiceProvider).usage();
+    if (mounted) setState(() => _mv = mv);
+  }
+
+  /// 刪除全部 MV (asked first): the files here; which MV each song has stays.
+  Future<void> _clearMv() async {
+    if (!await confirmDelete(context, title: '刪除全部 MV？', message: '這台裝置上下載的 MV 都會刪除，歌曲不會被動到。', action: '刪除')) return;
+    setState(() => _busy = true);
+    try {
+      final before = _mv ?? 0;
+      await ref.read(mvServiceProvider).removeAllFiles();
+      final after = await ref.read(mvServiceProvider).usage();
+      if (!mounted) return;
+      setState(() => _mv = after);
+      toast(context, '已刪除 ${formatBytes((before - after).clamp(0, before))}');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -89,6 +110,15 @@ class _StoragePageState extends ConsumerState<StoragePage> {
                 ? SettingButton('清除', onPressed: _busy || (_sizes[k] ?? 0) == 0 ? null : () => _clear(k))
                 : TextButton(onPressed: _busy || (_sizes[k] ?? 0) == 0 ? null : () => _clear(k), child: const Text('清除')),
           ),
+        const Divider(),
+        ListTile(
+          leading: const Icon(Icons.tv),
+          title: const Text('MV'),
+          subtitle: Text(_mv == null ? '計算中…' : formatBytes(_mv!), style: TextStyle(color: muted)),
+          trailing: Platform.isWindows
+              ? SettingButton('刪除全部', onPressed: _busy || (_mv ?? 0) == 0 ? null : _clearMv)
+              : TextButton(onPressed: _busy || (_mv ?? 0) == 0 ? null : _clearMv, child: const Text('刪除全部')),
+        ),
       ]);
   }
 }

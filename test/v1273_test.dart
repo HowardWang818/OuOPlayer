@@ -149,7 +149,7 @@ void main() {
   });
 
   test('資料庫升級加上單集介紹的表', () async {
-    expect(AppDatabase.schemaVersion, 20);
+    expect(AppDatabase.schemaVersion, greaterThanOrEqualTo(20));
     await db.saveEpisodeNotes('u', 'n', feedUrl: 'f');
     expect(await db.episodeNotes('u'), (notes: 'n', feedUrl: 'f'));
   });

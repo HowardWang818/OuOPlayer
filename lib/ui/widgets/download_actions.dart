@@ -7,6 +7,7 @@ import '../../providers/providers.dart';
 import '../../services/download_service.dart';
 import '../../services/download_match.dart' show isPlaylistUrl;
 import '../../services/download_target.dart';
+import '../../services/mv/mv_service.dart' show mvSizeMb;
 import '../../services/network_check.dart';
 import 'art_image.dart';
 import 'playlist_picker.dart';
@@ -41,7 +42,8 @@ Future<bool> acceptDownloadTerms(BuildContext context) async {
 /// asked now. Null: cancelled.
 /// [ask]: always ask (「加入播放清單」 on a preview), without remembering.
 /// [podcast] (1.27.2): for episodes — their own hour, and 「只下載」.
-Future<DownloadTarget?> pickDownloadTarget(BuildContext context, {bool ask = false, bool podcast = false}) async {
+/// [offerMv] (1.29.0): the sheet has 「一起下載 MV」 too.
+Future<DownloadTarget?> pickDownloadTarget(BuildContext context, {bool ask = false, bool podcast = false, bool offerMv = false}) async {
   final db = ProviderScope.containerOf(context, listen: false).read(dbProvider);
   final key = podcast ? DownloadTarget.podcastKey : DownloadTarget.key;
   final saved = DownloadTarget.decode((await db.allSettings())[key]);
@@ -53,21 +55,31 @@ Future<DownloadTarget?> pickDownloadTarget(BuildContext context, {bool ask = fal
   }
   final lists = await db.playlists();
   if (!context.mounted) return null;
+  final c = ProviderScope.containerOf(context, listen: false);
+  var mv = saved?.mv ?? false;
   final picked = await showModalBottomSheet<DownloadTarget>(
     context: context,
     useRootNavigator: true,
     showDragHandle: true,
     builder: (ctx) => SafeArea(
-      child: ListView(shrinkWrap: true, children: [
+      child: StatefulBuilder(builder: (ctx, setSheet) => ListView(shrinkWrap: true, children: [
         const Padding(
           padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: Text('下載至', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         ),
+        if (offerMv && !podcast)
+          SwitchListTile(
+            secondary: const Icon(Icons.tv),
+            title: const Text('一起下載 MV'),
+            subtitle: mv ? Text('很佔空間：一首約 ${mvSizeMb(c.read(settingsProvider).mvHeight)} MB') : null,
+            value: mv,
+            onChanged: (v) => setSheet(() => mv = v),
+          ),
         if (!ask)
           ListTile(
             leading: const Icon(Icons.library_music_outlined),
             title: Text(podcast ? '只下載' : '僅加入音樂庫'),
-            onTap: () => Navigator.pop(ctx, DownloadTarget(at: DateTime.now())),
+            onTap: () => Navigator.pop(ctx, DownloadTarget(at: DateTime.now(), mv: mv)),
           ),
         ListTile(
           leading: const Icon(Icons.add),
@@ -78,16 +90,16 @@ Future<DownloadTarget?> pickDownloadTarget(BuildContext context, {bool ask = fal
             final n = name.isEmpty ? '我的播放清單 #${lists.length + 1}' : name;
             final id = await db.createPlaylist(n);
             if (ctx.mounted) await offerSyncIn(ctx, id);
-            if (ctx.mounted) Navigator.pop(ctx, DownloadTarget(playlistId: id, name: n, at: DateTime.now()));
+            if (ctx.mounted) Navigator.pop(ctx, DownloadTarget(playlistId: id, name: n, at: DateTime.now(), mv: mv));
           },
         ),
         for (final pl in lists)
           ListTile(
             leading: ArtImage(pl.art, size: 44, icon: Icons.queue_music),
             title: Text(pl.name),
-            onTap: () => Navigator.pop(ctx, DownloadTarget(playlistId: pl.id, name: pl.name, at: DateTime.now())),
+            onTap: () => Navigator.pop(ctx, DownloadTarget(playlistId: pl.id, name: pl.name, at: DateTime.now(), mv: mv)),
           ),
-      ]),
+      ])),
     ),
   );
   if (picked != null && !ask) await db.setSetting(key, picked.encode());
@@ -185,10 +197,19 @@ Future<bool> startDownload(BuildContext context, String url,
   if (!await okToDownload(context, warn: c.read(settingsProvider).wifiWarning) || !context.mounted) return false;
   DownloadTarget? target;
   if (ask && !isPlaylistUrl(url)) {
-    target = await pickDownloadTarget(context, ask: askPlaylist);
+    target = await pickDownloadTarget(context, ask: askPlaylist, offerMv: true);
     if (target == null) return false;
   }
-  final task = c.read(downloadServiceProvider).add(url, format: c.read(settingsProvider).ytFormat, title: title, artist: artist, album: album, playlistId: target?.playlistId, playlistName: target?.name, like: like, art: art);
+  final task = c.read(downloadServiceProvider).add(url,
+      format: c.read(settingsProvider).ytFormat,
+      title: title,
+      artist: artist,
+      album: album,
+      playlistId: target?.playlistId,
+      playlistName: target?.name,
+      like: like,
+      art: art,
+      mv: target?.mv ?? false);
   if (context.mounted) {
     final msg = like ? '已加入下載，完成後加入已按讚的歌曲' : target?.name == null ? '已加入下載' : '已加入下載，完成後加入「${target!.name}」';
     if (like || isPlaylistUrl(url)) {

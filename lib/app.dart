@@ -30,6 +30,7 @@ import 'providers/sync_provider.dart';
 import 'providers/theme_provider.dart';
 import 'ui/widgets/dialogs.dart';
 import 'ui/widgets/download_actions.dart';
+import 'ui/widgets/mv_panel.dart' show mvMissingToastProvider;
 import 'ui/widgets/update_dialog.dart';
 import 'ui/widgets/missing_files_dialog.dart';
 import 'ui/widgets/title_bar.dart';
@@ -46,6 +47,7 @@ class OuoApp extends ConsumerWidget {
     ref.watch(shareIntentProvider);
     ref.watch(volumeNormalizationProvider);
     ref.watch(carMusicProvider);
+    ref.watch(mvMissingToastProvider);
     ref.watch(equalizerProvider);
     ref.watch(playerWidgetProvider);
     ref.watch(lyricsInMetadataProvider);

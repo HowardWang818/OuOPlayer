@@ -11,6 +11,7 @@ import '../../widgets/dialogs.dart';
 
 import '../../../providers/providers.dart';
 import '../../widgets/download_actions.dart' show downloadTerms;
+import '../../../services/mv/mv_service.dart' show mvHeights;
 import 'section_page.dart';
 import 'tidy_names_page.dart';
 
@@ -65,6 +66,19 @@ class DownloadSettingsPage extends ConsumerWidget {
           n.setDownloadDir(dir);
           if (context.mounted && !p.equals(old, dir)) await moveDownloads(context, ref, old, dir);
         },
+      ),
+      // 1.29.0: the picture's height MVs are downloaded in.
+      ListTile(
+        leading: const Icon(Icons.tv),
+        title: const Text('MV 畫質'),
+        trailing: DropdownButton<int>(
+          value: mvHeights.contains(s.mvHeight) ? s.mvHeight : 720,
+          underline: const SizedBox.shrink(),
+          items: [for (final h in mvHeights) DropdownMenuItem(value: h, child: Text('${h}p'))],
+          onChanged: (v) {
+            if (v != null) n.setMvHeight(v);
+          },
+        ),
       ),
       if (Platform.isAndroid)
         SettingSwitch(

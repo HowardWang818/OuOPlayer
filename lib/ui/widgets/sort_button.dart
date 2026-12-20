@@ -20,6 +20,7 @@ class TrackSortButton extends StatelessWidget {
       TrackSortKey.custom => up ? '照原本順序' : '倒過來（最後的在最上面）',
       TrackSortKey.added => up ? '由舊到新' : '由新到舊',
       TrackSortKey.duration => up ? '由短到長' : '由長到短',
+      TrackSortKey.mv => up ? '有MV 的在前' : '有MV 的在後',
       _ => up ? '由 A 到 Z' : '由 Z 到 A',
     };
     return Row(mainAxisSize: MainAxisSize.min, children: [

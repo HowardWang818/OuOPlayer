@@ -265,7 +265,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       case _Filter.songs:
         final sort = TrackSort.decode(ref.watch(sortProvider('songs')), fallback: const TrackSort(TrackSortKey.title));
         final all = ref.watch(tracksProvider).value ?? const <Track>[];
-        final tracks = [for (final i in sort.order(all)) all[i]];
+        final tracks = [for (final i in sort.order(all, withMv: ref.watch(mvKeysProvider))) all[i]];
         final handler = ref.read(audioHandlerProvider);
         body = TrackSelectionScope(
           tracks: tracks,

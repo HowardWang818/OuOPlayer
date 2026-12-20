@@ -1,7 +1,7 @@
 name: ouoplayer
 description: "OuOPlayer - a music player for Android and Windows, with playlist sync."
 publish_to: 'none'
-version: 1.28.2+144
+version: 1.29.0+145
 
 environment:
   sdk: ^3.6.0
@@ -46,6 +46,9 @@ dependencies:
     path: third_party/ouo_bluetooth
   ouo_car:
     path: third_party/ouo_car
+  video_player: ^2.14.1
+  media_kit_video: ^2.0.1
+  media_kit: 1.2.6
 
 dependency_overrides:
   # Patched copy: a media PLAY / PAUSE key plays / pauses instead of toggling

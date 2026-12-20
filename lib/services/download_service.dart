@@ -41,6 +41,10 @@ class DownloadTask {
   /// Liked once downloaded (♥ pressed while a preview played).
   bool like = false;
 
+  /// 1.29.0 一起下載 MV (a playlist's songs follow their group).
+  bool mv = false;
+  bool get wantsMv => mv || (parent?.mv ?? false);
+
   /// 1.25.0, a podcast episode: the file goes here, not into the library,
   /// and [onSaved] is told.
   String? saveTo;
@@ -121,6 +125,9 @@ class DownloadService {
   /// and download record get the final file.
   Future<Track> Function(Track track, DownloadTask task)? onImported;
 
+  /// 1.29.0 一起下載 MV: a song of a task that wants its MV is in.
+  Future<void> Function(Track track, String url)? onMv;
+
   /// A playlist link made its playlist (1.20.10: the app asks whether to sync it).
   void Function(int playlistId)? onPlaylistCreated;
 
@@ -190,6 +197,7 @@ class DownloadService {
     String? art,
     String? artist,
     String? album,
+    bool mv = false,
   }) {
     final k = kind ?? (_looksLikeAudioFile(url) || ytdlp == null ? DownloadKind.direct : DownloadKind.ytdlp);
     final task = DownloadTask(
@@ -206,6 +214,7 @@ class DownloadService {
       playlistName: playlistName,
     )
       ..like = like
+      ..mv = mv
       ..art = art
       ..metaTitle = artist == null ? null : title
       ..metaArtist = artist
@@ -391,6 +400,8 @@ class DownloadService {
       await _addToPlaylist(t, [track]);
     }
     if (track != null && t.like) await _db.setFavorite(track, true);
+    // 1.29.0 一起下載 MV: queued, it doesn't hold the song's download.
+    if (track != null && t.wantsMv && onMv != null) unawaited(onMv!(track, t.url));
     if (track?.art != null) {
       t.art = track!.art;
       t.parent?.art ??= track.art;

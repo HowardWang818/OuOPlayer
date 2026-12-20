@@ -9,6 +9,7 @@ import '../../providers/providers.dart';
 import '../../providers/sync_provider.dart';
 import '../../services/file_trash.dart';
 import '../../services/missing_songs.dart';
+import '../../services/sync2/merge.dart' show songKey;
 import '../../theme/app_theme.dart';
 import '../../theme/looks.dart';
 import '../pages/pick_replacement_page.dart';
@@ -52,6 +53,7 @@ class TrackTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final current = ref.watch(currentTrackProvider);
     final playing = current?.uri == track.uri;
+    final hasMv = ref.watch(mvKeysProvider.select((k) => k.contains(songKey(track.title, track.artist))));
     final cs = Theme.of(context).colorScheme;
     // 外觀 → 清單密度.
     final compact = Looks.of(context).compact;
@@ -118,7 +120,12 @@ class TrackTile extends ConsumerWidget {
             child: Icon(Icons.check_circle, color: AppTheme.accent(context), size: 28),
           ),
       ]),
-      title: Text(track.title,
+      title: Text.rich(
+          TextSpan(children: [
+            TextSpan(text: track.title),
+            // 1.29.0: a small TV for songs with an MV here.
+            if (hasMv) WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(left: 6), child: Icon(Icons.tv, size: 15, color: cs.onSurfaceVariant))),
+          ]),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(color: playing ? AppTheme.accent(context) : cs.onSurface, fontWeight: FontWeight.w500)),
@@ -294,6 +301,12 @@ Future<bool> deleteTrackFiles(BuildContext context, WidgetRef ref, List<Track> t
     }
     await ref.read(audioHandlerProvider).removeTracks({for (final t in tracks) t.id});
     await MissingSongs.filesDeleted(db, tracks, fromLists: listed && fromLists);
+    // 1.29.0: their MVs' files go too.
+    for (final t in tracks) {
+      try {
+        await ref.read(mvServiceProvider).forgetFile(t);
+      } catch (_) {}
+    }
     if (context.mounted) toast(context, forever ? '已永久刪除' : '已移到$trashName');
     return true;
   } catch (e) {

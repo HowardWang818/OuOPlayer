@@ -12,6 +12,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart' show sqfliteFfiInit, databa
 import '../../config/demo.dart';
 import '../../services/artists.dart';
 import '../../services/loudness.dart' show SongLoudness;
+import '../models/mv.dart';
 import '../models/track.dart';
 
 /// Thin sqflite wrapper. Every write emits on [changes] so providers can refresh.
@@ -76,7 +77,7 @@ class AppDatabase {
     return AppDatabase._(db);
   }
 
-  static const schemaVersion = 20;
+  static const schemaVersion = 21;
 
   /// Schema changes since version 1; existing data is kept.
   static Future<void> migrate(Database db, int from, int to) async {
@@ -200,6 +201,11 @@ class AppDatabase {
       // v1.27.3: an episode's show notes and show, kept when it's downloaded
       // or first read (shown where the lyrics go, offline too).
       await db.execute('CREATE TABLE episode_notes(uri TEXT PRIMARY KEY, notes TEXT NOT NULL, feed_url TEXT)');
+    }
+    if (from < 21 && to >= 21) {
+      // v1.29.0: each song's MV, by the song's names (video_id null: removed).
+      await db.execute('CREATE TABLE mvs(key TEXT PRIMARY KEY, video_id TEXT, offset_ms INTEGER NOT NULL DEFAULT 0, '
+          'path TEXT, title TEXT, at INTEGER NOT NULL, aligned INTEGER NOT NULL DEFAULT 0, height INTEGER)');
     }
   }
 
@@ -1145,6 +1151,21 @@ class AppDatabase {
     return rows
         .map((r) => Podcast(r['feed_url'] as String, r['title'] as String? ?? '', r['author'] as String? ?? '', r['image'] as String?))
         .toList();
+  }
+
+  // ---------- MVs (1.29.0) ----------
+
+  /// Every song's MV entry (removed ones too), by song key.
+  Future<Map<String, MvEntry>> mvs() async => {for (final r in await db.query('mvs')) '${r['key']}': MvEntry.fromRow(r)};
+
+  Future<MvEntry?> mvOf(String key) async {
+    final r = (await db.query('mvs', where: 'key = ?', whereArgs: [key], limit: 1)).firstOrNull;
+    return r == null ? null : MvEntry.fromRow(r);
+  }
+
+  Future<void> putMv(MvEntry e, {bool notify = true}) async {
+    await db.insert('mvs', e.toRow(), conflictAlgorithm: ConflictAlgorithm.replace);
+    if (notify) _notify();
   }
 
   // ---------- podcast downloads (1.25.0) ----------

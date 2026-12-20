@@ -10,6 +10,7 @@ import '../../theme/app_theme.dart';
 import '../../services/artist_images.dart';
 import '../../services/artists.dart';
 import '../widgets/art_image.dart';
+import '../widgets/mv_panel.dart' show downloadMvsFor;
 import '../widgets/artist_edit.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/export_sheet.dart';
@@ -107,7 +108,7 @@ class CollectionPage extends ConsumerWidget {
     final sortScope = kind == CollectionKind.smart ? 'smart_${smart!.name}' : kind.name;
     // Each playlist has its own; the other kinds share one per kind.
     final sort = TrackSort.decode(kind == CollectionKind.playlist ? info?.sort : ref.watch(sortProvider(sortScope)));
-    final order = sort.order(source);
+    final order = sort.order(source, withMv: ref.watch(mvKeysProvider));
     final tracks = [for (final i in order) source[i]];
     // Identifies this list for the shuffle button and the search box.
     final pageKey = '${kind.name}:${playlistId ?? folder ?? smart?.name ?? name}';
@@ -269,6 +270,8 @@ class CollectionPage extends ConsumerWidget {
                       await findCovers(context, ref, tracks);
                     case 'native':
                       await findNativeNames(context, ref, tracks);
+                    case 'mv':
+                      await downloadMvsFor(context, ref, tracks, listName: name);
                   }
                 },
                 itemBuilder: (_) => const [
@@ -277,6 +280,7 @@ class CollectionPage extends ConsumerWidget {
                   PopupMenuItem(value: 'lyrics', child: Text('找歌詞')),
                   PopupMenuItem(value: 'covers', child: Text('找封面')),
                   PopupMenuItem(value: 'native', child: Text('找原文歌名')),
+                  PopupMenuItem(value: 'mv', child: Text('下載全部 MV')),
                 ],
               ),
             if (kind == CollectionKind.playlist)
@@ -323,6 +327,8 @@ class CollectionPage extends ConsumerWidget {
                     await findCovers(context, ref, tracks);
                   } else if (v == 'native') {
                     await findNativeNames(context, ref, tracks);
+                  } else if (v == 'mv') {
+                    await downloadMvsFor(context, ref, tracks, listName: info?.name ?? name);
                   } else if (v == 'dedupe') {
                     final extra = tracks.length - withoutDuplicates(tracks).length;
                     if (extra == 0) {
@@ -352,6 +358,7 @@ class CollectionPage extends ConsumerWidget {
                   const PopupMenuItem(value: 'lyrics', child: Text('找歌詞')),
                   const PopupMenuItem(value: 'covers', child: Text('找封面')),
                   const PopupMenuItem(value: 'native', child: Text('找原文歌名')),
+                  const PopupMenuItem(value: 'mv', child: Text('下載全部 MV')),
                   const PopupMenuItem(value: 'dedupe', child: Text('移除重複的歌曲')),
                   const PopupMenuItem(value: 'delete', child: Text('刪除播放清單')),
                 ],

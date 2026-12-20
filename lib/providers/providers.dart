@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../data/db/database.dart';
+import '../data/models/mv.dart';
 import '../data/models/track.dart';
 import '../config/demo.dart';
 import '../services/cover_finder.dart';
@@ -21,6 +22,7 @@ import '../services/artists.dart';
 import '../services/audio_handler.dart';
 import '../services/bluetooth/bluetooth_service.dart';
 import '../services/download_service.dart';
+import '../services/mv/mv_service.dart';
 import '../services/library_scanner.dart';
 import '../services/lyrics/lrc.dart';
 import '../services/lyrics/lyrics_service.dart';
@@ -73,8 +75,26 @@ final lyricsProvider = FutureProvider.family<Lyrics?, LyricsKey>((ref, k) {
 class ShowLyricsNotifier extends Notifier<bool> {
   @override
   bool build() => false;
-  void toggle() => state = !state;
+  void toggle() => set(!state);
+
+  /// 1.29.0: the lyrics and the MV take turns (🎵／歌詞／📺).
+  void set(bool on) {
+    if (on) ref.read(showMvProvider.notifier).set(false);
+    state = on;
+  }
 }
+
+/// 1.29.0: whether the now-playing page shows the song's MV (📺).
+class ShowMvNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void set(bool on) {
+    if (on && ref.read(showLyricsProvider)) ref.read(showLyricsProvider.notifier).set(false);
+    state = on;
+  }
+}
+
+final showMvProvider = NotifierProvider<ShowMvNotifier, bool>(ShowMvNotifier.new);
 
 final showLyricsProvider = NotifierProvider<ShowLyricsNotifier, bool>(ShowLyricsNotifier.new);
 /// 線上搜尋 results for (source, query), cached per pair.
@@ -128,8 +148,49 @@ final downloadServiceProvider = Provider<DownloadService>((ref) {
     return track;
   };
   ref.listen(settingsProvider.select((s) => s.downloadDir), (_, dir) => svc.outDir = dir);
+  // 1.29.0 一起下載 MV: once the song is in the library.
+  svc.onMv = (track, url) async {
+    try {
+      if (!await ref.read(mvServiceProvider).afterDownload(track, url)) {
+        ref.read(mvMissingProvider.notifier).add(track);
+      }
+    } catch (_) {
+      ref.read(mvMissingProvider.notifier).add(track);
+    }
+  };
   return svc;
 });
+
+/// 1.29.0 MV: finding, downloading and lining up songs' MVs.
+final Provider<MvService> mvServiceProvider = Provider<MvService>((ref) {
+  final svc = MvService(ref.read(dbProvider), ref.read(downloadServiceProvider).ytdlp);
+  svc.height = ref.read(settingsProvider).mvHeight;
+  ref.listen(settingsProvider.select((s) => s.mvHeight), (_, h) => svc.height = h);
+  return svc;
+});
+
+/// Every song's MV (by song key; removed ones left out).
+final mvEntriesProvider = FutureProvider<Map<String, MvEntry>>((ref) async {
+  ref.watch(dbRevisionProvider);
+  final all = await ref.watch(dbProvider).mvs();
+  return {for (final e in all.entries) if (!e.value.removed) e.key: e.value};
+});
+
+/// The song keys with an MV downloaded here (小電視, 排序「有MV」).
+final mvKeysProvider = Provider<Set<String>>((ref) {
+  final all = ref.watch(mvEntriesProvider).value ?? const {};
+  return {for (final e in all.values) if (e.downloaded) e.key};
+});
+
+/// 一起下載 MV: downloaded songs no MV was found for (told in one message).
+class MvMissingNotifier extends Notifier<List<Track>> {
+  @override
+  List<Track> build() => const [];
+  void add(Track t) => state = [...state, t];
+  void clear() => state = const [];
+}
+
+final mvMissingProvider = NotifierProvider<MvMissingNotifier, List<Track>>(MvMissingNotifier.new);
 
 /// Bumps on every database write so the FutureProviders below refetch.
 final dbRevisionProvider = StreamProvider<int>((ref) async* {
@@ -208,6 +269,9 @@ class AppSettings {
   final bool podcastSkipSilence;
   final bool continueAfterQueue;
   final int seekSeconds;
+
+  /// 1.29.0 MV 畫質 (設定 → 下載): 480 / 720 (default) / 1080.
+  final int mvHeight;
 
   /// Manual 加入播放清單 may add a song that is already in the playlist.
   final bool allowPlaylistDuplicates;
@@ -303,6 +367,7 @@ class AppSettings {
     required this.podcastSkipSilence,
     required this.continueAfterQueue,
     required this.seekSeconds,
+    this.mvHeight = 720,
     this.allowPlaylistDuplicates = false,
     this.autoCleanMissing = true,
     this.lyricsOnline = true,
@@ -347,6 +412,7 @@ class AppSettings {
     double? podcastSpeed,
     bool? podcastSkipSilence,
     bool? continueAfterQueue,
+    int? mvHeight,
     int? seekSeconds,
     bool? allowPlaylistDuplicates,
     bool? autoCleanMissing,
@@ -390,6 +456,7 @@ class AppSettings {
         podcastSpeed: podcastSpeed ?? this.podcastSpeed,
         podcastSkipSilence: podcastSkipSilence ?? this.podcastSkipSilence,
         continueAfterQueue: continueAfterQueue ?? this.continueAfterQueue,
+        mvHeight: mvHeight ?? this.mvHeight,
         seekSeconds: seekSeconds ?? this.seekSeconds,
         allowPlaylistDuplicates: allowPlaylistDuplicates ?? this.allowPlaylistDuplicates,
         autoCleanMissing: autoCleanMissing ?? this.autoCleanMissing,
@@ -444,6 +511,7 @@ class AppSettings {
       podcastSpeed: double.tryParse(m['podcast_speed'] ?? '') ?? 1.0,
       podcastSkipSilence: m['podcast_skip_silence'] == 'true',
       continueAfterQueue: m['continue_after_queue'] != 'false',
+      mvHeight: int.tryParse(m[mvHeightKey] ?? '') ?? 720,
       seekSeconds: int.tryParse(m['seek_seconds'] ?? '') ?? 15,
       allowPlaylistDuplicates: m['allow_playlist_duplicates'] == 'true',
       autoCleanMissing: m['auto_clean_missing'] != 'false',
@@ -564,6 +632,11 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setContinueAfterQueue(bool v) {
     state = state.copyWith(continueAfterQueue: v);
     _db.setSetting('continue_after_queue', '$v');
+  }
+
+  void setMvHeight(int v) {
+    state = state.copyWith(mvHeight: v);
+    _db.setSetting(mvHeightKey, '$v');
   }
 
   void setSeekSeconds(int v) {

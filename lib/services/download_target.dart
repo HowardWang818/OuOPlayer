@@ -3,7 +3,10 @@ import 'dart:convert';
 /// Which playlist downloaded songs go into: asked once, then used without
 /// asking for an hour (so a run of downloads isn't interrupted).
 class DownloadTarget {
-  const DownloadTarget({this.playlistId, this.name, required this.at});
+  const DownloadTarget({this.playlistId, this.name, required this.at, this.mv = false});
+
+  /// 1.29.0 一起下載 MV.
+  final bool mv;
 
   /// Null: only into the library.
   final int? playlistId;
@@ -20,7 +23,7 @@ class DownloadTarget {
   /// Still within the hour after it was picked.
   bool freshAt(DateTime now) => now.difference(at) < remember;
 
-  String encode() => jsonEncode({'id': playlistId, 'name': name, 'at': at.millisecondsSinceEpoch});
+  String encode() => jsonEncode({'id': playlistId, 'name': name, 'at': at.millisecondsSinceEpoch, if (mv) 'mv': true});
 
   static DownloadTarget? decode(String? s) {
     if (s == null || s.isEmpty) return null;
@@ -30,6 +33,7 @@ class DownloadTarget {
         playlistId: (m['id'] as num?)?.toInt(),
         name: m['name'] as String?,
         at: DateTime.fromMillisecondsSinceEpoch((m['at'] as num).toInt()),
+        mv: m['mv'] == true,
       );
     } catch (_) {
       return null;
