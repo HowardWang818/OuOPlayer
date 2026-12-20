@@ -77,7 +77,7 @@ class AppDatabase {
     return AppDatabase._(db);
   }
 
-  static const schemaVersion = 21;
+  static const schemaVersion = 22;
 
   /// Schema changes since version 1; existing data is kept.
   static Future<void> migrate(Database db, int from, int to) async {
@@ -206,6 +206,10 @@ class AppDatabase {
       // v1.29.0: each song's MV, by the song's names (video_id null: removed).
       await db.execute('CREATE TABLE mvs(key TEXT PRIMARY KEY, video_id TEXT, offset_ms INTEGER NOT NULL DEFAULT 0, '
           'path TEXT, title TEXT, at INTEGER NOT NULL, aligned INTEGER NOT NULL DEFAULT 0, height INTEGER)');
+    }
+    if (from < 22 && to >= 22) {
+      // v1.29.1: where listening lined the MV up (「自動對齊」).
+      await db.execute('ALTER TABLE mvs ADD COLUMN auto_ms INTEGER');
     }
   }
 

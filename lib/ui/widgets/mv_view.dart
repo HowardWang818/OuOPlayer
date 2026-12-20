@@ -11,6 +11,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../../data/models/mv.dart';
 import '../../providers/providers.dart';
+import '../../services/debug_log.dart';
 
 /// 1.29.0 MV: the video's picture, silent, kept with the song: the song's
 /// player leads (car, notification, headphones all stay on it) and the
@@ -28,7 +29,7 @@ class MvView extends ConsumerStatefulWidget {
 /// The video player of each platform: Android's ExoPlayer (video_player),
 /// Windows' mpv (media_kit, which the app already plays songs with there).
 abstract class _Picture {
-  static _Picture create() => Platform.isAndroid ? _ExoPicture() : _MpvPicture();
+  static _Picture create({bool gpu = true}) => Platform.isAndroid ? _ExoPicture() : _MpvPicture(gpu: gpu);
   Future<void> open(String path);
   Duration get position;
   Duration get duration;
@@ -71,8 +72,26 @@ class _ExoPicture implements _Picture {
 }
 
 class _MpvPicture implements _Picture {
-  final _p = mk.Player();
-  late final _c = mkv.VideoController(_p);
+  /// [gpu]: decode and draw on the graphics card; false: on the CPU (when
+  /// the graphics card shows nothing).
+  _MpvPicture({this.gpu = true}) {
+    // The picture's controller first: the player starts with video off and
+    // the controller turns it on (1.29.0 made it after the file was open:
+    // the window stayed black).
+    _c = mkv.VideoController(_p, configuration: mkv.VideoControllerConfiguration(enableHardwareAcceleration: gpu));
+    _subs = [
+      _p.stream.error.listen((e) => DebugLog.play.add('MV 畫面錯誤：$e')),
+      _p.stream.log.listen((l) {
+        if (l.level == 'error' || l.level == 'fatal') DebugLog.play.add('MV 畫面（mpv ${l.prefix}）：${l.text.trim()}');
+      }),
+    ];
+  }
+
+  final bool gpu;
+  final _p = mk.Player(configuration: const mk.PlayerConfiguration(logLevel: mk.MPVLogLevel.error));
+  late final mkv.VideoController _c;
+  late final List<StreamSubscription> _subs;
+
   @override
   Future<void> open(String path) async {
     await _p.setVolume(0);
@@ -81,6 +100,28 @@ class _MpvPicture implements _Picture {
     for (var i = 0; i < 40 && (_p.state.width ?? 0) == 0; i++) {
       await Future.delayed(const Duration(milliseconds: 50));
     }
+  }
+
+  /// The first frame drawn, or false after [wait].
+  Future<bool> drawn(Duration wait) async {
+    try {
+      await _c.waitUntilFirstFrameRendered.timeout(wait);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// What 開發人員選項 → 播放紀錄 gets about the picture.
+  Future<String> describe() async {
+    final native = _p.platform;
+    var hw = '?';
+    if (native is mk.NativePlayer) {
+      try {
+        hw = await native.getProperty('hwdec-current');
+      } catch (_) {}
+    }
+    return '${_p.state.width}×${_p.state.height}，${gpu ? '顯示卡' : '軟體'}繪製，解碼 ${hw.isEmpty ? 'no' : hw}';
   }
 
   @override
@@ -104,7 +145,12 @@ class _MpvPicture implements _Picture {
   @override
   Widget view(BoxFit fit) => mkv.Video(controller: _c, controls: mkv.NoVideoControls, fit: fit, fill: Colors.transparent);
   @override
-  Future<void> dispose() => _p.dispose();
+  Future<void> dispose() async {
+    for (final s in _subs) {
+      await s.cancel();
+    }
+    await _p.dispose();
+  }
 }
 
 class _MvViewState extends ConsumerState<MvView> with WidgetsBindingObserver {
@@ -112,6 +158,9 @@ class _MvViewState extends ConsumerState<MvView> with WidgetsBindingObserver {
   String? _path;
   bool _ready = false;
   bool _failed = false;
+
+  /// The first frame is on screen (until then a spinner over the black).
+  bool _drawn = false;
   Timer? _tick;
   bool _visible = true;
   bool _busy = false;
@@ -129,7 +178,11 @@ class _MvViewState extends ConsumerState<MvView> with WidgetsBindingObserver {
     if (widget.mv.path != _path) _open();
   }
 
-  Future<void> _open() async {
+  /// The graphics card showed nothing once: the rest of this run draws on the CPU.
+  static bool _cpuOnly = false;
+
+  Future<void> _open({bool? gpu}) async {
+    gpu ??= !_cpuOnly;
     final path = widget.mv.path;
     _tick?.cancel();
     final old = _pic;
@@ -140,7 +193,7 @@ class _MvViewState extends ConsumerState<MvView> with WidgetsBindingObserver {
     if (mounted) setState(() {});
     await old?.dispose();
     if (path == null) return;
-    final pic = _Picture.create();
+    final pic = _Picture.create(gpu: gpu);
     try {
       await pic.open(path);
     } catch (_) {
@@ -155,9 +208,32 @@ class _MvViewState extends ConsumerState<MvView> with WidgetsBindingObserver {
     setState(() {
       _pic = pic;
       _ready = true;
+      _drawn = pic is! _MpvPicture;
     });
     _tick = Timer.periodic(const Duration(milliseconds: 250), (_) => _follow());
     _follow();
+    if (pic is _MpvPicture) unawaited(_checkDrawn(pic, path));
+  }
+
+  /// Windows: the picture really drawn? If not in a few seconds, once more
+  /// drawn by the CPU (some graphics cards show nothing). Both go to
+  /// 開發人員選項 → 播放紀錄.
+  Future<void> _checkDrawn(_MpvPicture pic, String path) async {
+    final ok = await pic.drawn(const Duration(seconds: 4));
+    if (!mounted || _pic != pic) return;
+    final what = await pic.describe();
+    if (ok) {
+      setState(() => _drawn = true);
+      DebugLog.play.add('MV 畫面：已顯示（$what）');
+      return;
+    }
+    if (pic.gpu) {
+      DebugLog.play.add('MV 畫面：4 秒沒有畫面（$what），改用軟體繪製');
+      _cpuOnly = true;
+      if (_path == path) await _open(gpu: false);
+    } else {
+      DebugLog.play.add('MV 畫面：軟體繪製也沒有畫面（$what）');
+    }
   }
 
   @override
@@ -214,7 +290,16 @@ class _MvViewState extends ConsumerState<MvView> with WidgetsBindingObserver {
       child: Center(
         child: AspectRatio(
           aspectRatio: pic.aspect,
-          child: ClipRRect(borderRadius: BorderRadius.circular(8), child: ColoredBox(color: Colors.black, child: pic.view(widget.fit))),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: ColoredBox(
+              color: Colors.black,
+              child: Stack(fit: StackFit.expand, children: [
+                pic.view(widget.fit),
+                if (!_drawn) const Center(child: CircularProgressIndicator(color: Colors.white70)),
+              ]),
+            ),
+          ),
         ),
       ),
     );
@@ -223,10 +308,16 @@ class _MvViewState extends ConsumerState<MvView> with WidgetsBindingObserver {
 
 /// MV full screen: the phone turned sideways, the window full screen.
 Future<void> openMvFullScreen(BuildContext context, MvEntry mv) async {
+  // 1.29.1: how it was before, to go back to on the way out.
+  final wasPortrait = MediaQuery.orientationOf(context) == Orientation.portrait;
+  var wasMaximized = false;
   if (Platform.isAndroid) {
+    _holdGen++;
+    unawaited(_device.invokeMethod('cancelHeld').catchError((_) => null));
     await SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   } else if (Platform.isWindows) {
+    wasMaximized = await windowManager.isMaximized();
     await windowManager.setFullScreen(true);
   }
   if (!context.mounted) return;
@@ -235,11 +326,34 @@ Future<void> openMvFullScreen(BuildContext context, MvEntry mv) async {
     pageBuilder: (ctx, _, __) => _FullScreenMv(mv: mv),
   ));
   if (Platform.isAndroid) {
-    await SystemChrome.setPreferredOrientations([]);
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    await _backTo(wasPortrait);
   } else if (Platform.isWindows) {
     await windowManager.setFullScreen(false);
+    if (wasMaximized && !await windowManager.isMaximized()) await windowManager.maximize();
   }
+}
+
+const _device = MethodChannel('ouo/device');
+
+/// Each full screen; an older wait for the phone to turn back gives way.
+int _holdGen = 0;
+
+/// Leaving full screen on the phone: the screen stays as it was before
+/// ([portrait] or sideways) until the phone is really held that way again,
+/// then turns with the phone as usual (as YouTube does).
+Future<void> _backTo(bool portrait) async {
+  final gen = ++_holdGen;
+  await SystemChrome.setPreferredOrientations(portrait
+      ? const [DeviceOrientation.portraitUp]
+      : const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+  bool? held;
+  try {
+    held = await _device.invokeMethod<bool>('waitHeld', {'portrait': portrait});
+  } catch (_) {
+    held = true;
+  }
+  if (held == true && gen == _holdGen) await SystemChrome.setPreferredOrientations(const []);
 }
 
 class _FullScreenMv extends ConsumerWidget {

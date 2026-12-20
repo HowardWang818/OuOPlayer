@@ -5,6 +5,9 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.MediaRouter
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.view.OrientationEventListener
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
@@ -26,12 +29,53 @@ class DevicePlugin(private val context: Context, messenger: BinaryMessenger) {
                         )
                     )
                     "output" -> result.success(output())
+                    "waitHeld" -> waitHeld(call.argument<Boolean>("portrait") ?: true, result)
+                    "cancelHeld" -> {
+                        stopWaiting(false)
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             } catch (e: Exception) {
                 result.error("device", e.message, null)
             }
         }
+    }
+
+    private var listener: OrientationEventListener? = null
+    private var waiting: MethodChannel.Result? = null
+
+    /**
+     * 1.29.1: answers once the phone is held upright ([portrait]) or sideways,
+     * read from the sensor (the screen stays locked meanwhile, so its own
+     * rotation can't tell). A newer wait or cancelHeld answers false.
+     */
+    private fun waitHeld(portrait: Boolean, result: MethodChannel.Result) {
+        stopWaiting(false)
+        waiting = result
+        val l = object : OrientationEventListener(context) {
+            override fun onOrientationChanged(angle: Int) {
+                if (angle == ORIENTATION_UNKNOWN) return
+                val upright = angle <= 25 || angle >= 335
+                val sideways = angle in 65..115 || angle in 245..295
+                if (if (portrait) upright else sideways) stopWaiting(true)
+            }
+        }
+        if (!l.canDetectOrientation()) {
+            waiting = null
+            result.success(true)
+            return
+        }
+        listener = l
+        l.enable()
+    }
+
+    private fun stopWaiting(held: Boolean) {
+        listener?.disable()
+        listener = null
+        val r = waiting ?: return
+        waiting = null
+        Handler(Looper.getMainLooper()).post { r.success(held) }
     }
 
     /** The route media plays on, then every output connected. */

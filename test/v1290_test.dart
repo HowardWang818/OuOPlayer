@@ -162,7 +162,7 @@ void main() {
   });
 
   group('資料和同步', () {
-    test('資料庫 21 版加上 MV 的表', () => expect(AppDatabase.schemaVersion, 21));
+    test('資料庫 21 版加上 MV 的表', () => expect(AppDatabase.schemaVersion, greaterThanOrEqualTo(21)));
 
     test('存進資料庫、刪除留下記號', () async {
       final d = await Dev.make('手機', Cloud());

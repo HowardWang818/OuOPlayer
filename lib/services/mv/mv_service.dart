@@ -381,13 +381,22 @@ class MvService {
     if (path == null) throw 'MV 下載失敗';
     var offset = 0;
     var aligned = job.sameAsSong;
-    if (!job.sameAsSong) {
+    int? auto = 0;
+    // 1.29.1: the same video another device lined up (「下載 MV」 of a known
+    // one): its offset, moved by hand or not, stays; no listening again.
+    final known = !job.sameAsSong && before != null && before.videoId == id && before.autoMs != null;
+    if (known) {
+      offset = before.offsetMs;
+      auto = before.autoMs;
+      aligned = before.aligned;
+    } else if (!job.sameAsSong) {
       job.status = '對齊中…';
       _changed();
       try {
         final r = await align(backend, job.track, id, dir);
         if (r != null && r.sure) {
           offset = r.offsetMs;
+          auto = r.offsetMs;
           aligned = true;
         }
         DebugLog.play.add('MV 對齊 ${job.track.title}：${r == null ? '失敗' : '${r.offsetMs} ms（${r.score.toStringAsFixed(2)}）'}');
@@ -407,6 +416,7 @@ class MvService {
       at: DateTime.now().millisecondsSinceEpoch,
       aligned: aligned,
       height: h,
+      autoMs: auto,
     ));
     job.progress = 1;
     job.status = '完成';
@@ -493,6 +503,31 @@ class MvService {
     if (e?.path == null) return;
     if (File(e!.path!).existsSync()) await File(e.path!).delete();
     await db.putMv(e.copyWith(clearPath: true));
+  }
+
+  /// 1.29.1 「自動對齊」: back to where listening lined it up. MVs lined up
+  /// before 1.29.1 kept no such value: listened to again (false when that
+  /// fails).
+  Future<bool> autoAlign(Track t) async {
+    final e = await db.mvOf(mvKeyOf(t));
+    if (e == null || e.removed) return false;
+    var auto = e.autoMs;
+    var aligned = e.aligned;
+    if (auto == null) {
+      final backend = ytdlp;
+      final id = e.videoId;
+      if (backend == null || id == null) return false;
+      if (!await backend.isReady()) await backend.prepare((_) {});
+      final dir = await _dirOf();
+      await Directory(dir).create(recursive: true);
+      final r = await align(backend, t, id, dir);
+      if (r == null) return false;
+      auto = r.sure ? r.offsetMs : 0;
+      aligned = r.sure;
+      DebugLog.play.add('MV 重新對齊 ${t.title}：${r.offsetMs} ms（${r.score.toStringAsFixed(2)}）');
+    }
+    await db.putMv(e.copyWith(offsetMs: auto, autoMs: auto, aligned: aligned, at: DateTime.now().millisecondsSinceEpoch));
+    return true;
   }
 
   /// MV 對齊 by hand.

@@ -161,11 +161,13 @@ Future<void> removeMv(BuildContext context, WidgetRef ref, Track t) async {
 
 /// MV 對齊 by hand: ±0.5 s and ±5 s.
 Future<void> showMvAlign(BuildContext context, WidgetRef ref, Track t) async {
+  // 1.29.1 「自動對齊」 listening again (MVs from 1.29.0).
+  var listening = false;
   await showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
     showDragHandle: true,
-    builder: (ctx) => Consumer(builder: (ctx, ref, _) {
+    builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) => Consumer(builder: (ctx, ref, _) {
       final mv = ref.watch(mvEntriesProvider).value?[mvKeyOf(t)];
       if (mv == null) return const SizedBox(height: 120);
       Future<void> by(int ms) => ref.read(mvServiceProvider).setOffset(t, mv.offsetMs + ms);
@@ -187,11 +189,31 @@ Future<void> showMvAlign(BuildContext context, WidgetRef ref, Track t) async {
               const SizedBox(width: 8),
               OutlinedButton(onPressed: () => by(5000), child: const Text('+5')),
             ]),
-            TextButton(onPressed: () => ref.read(mvServiceProvider).setOffset(t, 0), child: const Text('歸零')),
+            const SizedBox(height: 4),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              if (listening)
+                const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))
+              else
+                TextButton(
+                  // Already where listening put it: nothing to go back to.
+                  onPressed: mv.autoMs != null && mv.autoMs == mv.offsetMs
+                      ? null
+                      : () async {
+                          setSheet(() => listening = true);
+                          final ok = await ref.read(mvServiceProvider).autoAlign(t);
+                          if (!ctx.mounted) return;
+                          setSheet(() => listening = false);
+                          if (!ok) toast(ctx, '自動對齊失敗');
+                        },
+                  child: const Text('自動對齊'),
+                ),
+              const SizedBox(width: 8),
+              TextButton(onPressed: mv.offsetMs == 0 ? null : () => ref.read(mvServiceProvider).setOffset(t, 0), child: const Text('歸零')),
+            ]),
           ]),
         ),
       );
-    }),
+    })),
   );
 }
 

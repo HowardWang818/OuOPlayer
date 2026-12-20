@@ -24,7 +24,15 @@ class MvSync {
       'device': me,
       'mv': {
         for (final k in keys)
-          k: {'v': all[k]!.videoId, 'o': all[k]!.offsetMs, 't': all[k]!.title, 'at': all[k]!.at, 'a': all[k]!.aligned},
+          k: {
+            'v': all[k]!.videoId,
+            'o': all[k]!.offsetMs,
+            't': all[k]!.title,
+            'at': all[k]!.at,
+            'a': all[k]!.aligned,
+            // 1.29.1 自動對齊.
+            if (all[k]!.autoMs != null) 'ao': all[k]!.autoMs,
+          },
       },
     };
   }
@@ -54,6 +62,7 @@ class MvSync {
             title: m['t'] as String?,
             at: _at(m),
             aligned: m['a'] == true,
+            autoMs: (m['ao'] as num?)?.toInt(),
           ),
           notify: false);
       changed++;
