@@ -8,7 +8,7 @@
 
 <p align="center">
   像串流 App 一樣好用的本機音樂播放器<br>
-  Android ・ Windows ・ 免費 ・ 開源（GPL-3.0）・ 沒有廣告，不收集任何資料
+  Android ・ Windows ・ 免費 ・ 開源（GPL-3.0）・ 沒有廣告，不收集個人資料
 </p>
 
 <p align="center">
