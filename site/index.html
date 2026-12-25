@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OuOPlayer</title>
+<meta name="description" content="像串流 App 一樣好用的本機音樂播放器。Android、Windows，免費、開源、沒有廣告。">
+<meta name="theme-color" content="#0b0d0f">
+<meta property="og:title" content="OuOPlayer">
+<meta property="og:description" content="像串流 App 一樣好用的本機音樂播放器">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ouoplayer.pages.dev/">
+<meta property="og:image" content="https://ouoplayer.pages.dev/img/pc_home.jpg">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&amp;display=swap">
+<style>
+:root { --bg: #0b0d0f; --text: #f2f5f7; --dim: #a9b4bd; --line: #242b31; --accent: #1dbeef; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Noto Sans TC', system-ui, sans-serif; line-height: 1.6; }
+a { color: var(--dim); }
+a:hover { color: #fff; }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+img { display: block; width: 100%; height: auto; }
+main { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+header { padding: clamp(56px, 9vw, 104px) 0 56px; display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
+.icon { width: 72px; border-radius: 18px; }
+h1 { margin: 0; font-size: clamp(44px, 8vw, 80px); font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; }
+.lead { margin: 0 0 12px; font-size: 20px; color: var(--dim); }
+.lead span { display: inline-block; }
+.buttons { display: flex; flex-wrap: wrap; gap: 12px; }
+.button { display: inline-flex; align-items: center; min-height: 52px; padding: 0 28px; border-radius: 26px; background: #20262b; color: var(--text); font-size: 17px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.button:hover { background: #2c343a; }
+.button.primary { background: var(--accent); color: #06141a; }
+.button.primary:hover { background: #55d0f5; color: #06141a; }
+.meta { margin: 0; font-size: 15px; color: var(--dim); }
+.pc { border-radius: 12px; }
+.phones { padding-top: 96px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 40px 48px; }
+figure { margin: 0; }
+figure img { border-radius: 24px; }
+figcaption { margin-top: 16px; font-size: 17px; font-weight: 500; }
+.features { margin: 0; padding-top: 96px; }
+.features div { display: flex; flex-wrap: wrap; gap: 4px 32px; padding: 20px 0; border-top: 1px solid var(--line); }
+.features dt { flex: 0 0 200px; font-size: 18px; font-weight: 700; }
+.features dd { flex: 1 1 260px; margin: 0; font-size: 17px; color: var(--dim); }
+.download { padding-top: 80px; }
+h2 { margin: 0 0 16px; font-size: 32px; font-weight: 900; }
+.file { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; padding: 14px 0; border-top: 1px solid var(--line); font-size: 16px; }
+.file a { color: var(--accent); overflow-wrap: anywhere; }
+.file a:hover { color: #fff; }
+.file span { color: var(--dim); }
+details { border-top: 1px solid var(--line); }
+details:last-child { border-bottom: 1px solid var(--line); }
+summary { padding: 18px 0; font-size: 18px; font-weight: 700; cursor: pointer; }
+h3 { margin: 0 0 4px; font-size: 16px; }
+ol { margin: 0 0 20px; padding-left: 22px; font-size: 16px; color: var(--dim); }
+footer { padding: 40px 0 56px; display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 15px; }
+footer a { padding: 10px 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img class="icon" src="icon.png" alt="" width="192" height="192">
+    <h1>OuOPlayer</h1>
+    <p class="lead"><span>像串流 App 一樣好用的</span><span>本機音樂播放器</span></p>
+    <div class="buttons">
+      <a class="button primary" data-file="arm64-v8a.apk" href="https://github.com/HowardWang818/OuOPlayer/releases/latest">下載 Android 版</a>
+      <a class="button" data-file="windows-setup.exe" href="https://github.com/HowardWang818/OuOPlayer/releases/latest">下載 Windows 版</a>
+    </div>
+    <p class="meta"><span id="version"></span>免費・開源・沒有廣告</p>
+  </header>
+
+  <img class="pc" src="img/pc_home.jpg" alt="電腦版首頁" width="1600" height="900">
+
+  <section class="phones">
+    <figure><img src="img/phone_home.jpg" alt="手機版首頁" width="540" height="1100" loading="lazy"><figcaption>音樂都在首頁</figcaption></figure>
+    <figure><img src="img/phone_player_vinyl.jpg" alt="黑膠播放畫面" width="540" height="1100" loading="lazy"><figcaption>黑膠播放畫面</figcaption></figure>
+    <figure><img src="img/phone_lyrics.jpg" alt="同步歌詞畫面" width="540" height="1100" loading="lazy"><figcaption>跟著唱的歌詞</figcaption></figure>
+  </section>
+
+  <dl class="features">
+    <div><dt>MV</dt><dd>歌曲和 MV 對齊播放</dd></div>
+    <div><dt>同步</dt><dd>手機和電腦，同一份播放清單</dd></div>
+    <div><dt>車用</dt><dd>支援 Android Auto</dd></div>
+    <div><dt>隱私</dt><dd>不收集個人資料</dd></div>
+  </dl>
+
+  <section class="download" id="download">
+    <h2>下載</h2>
+    <div class="file"><a data-file="arm64-v8a.apk" data-name href="https://github.com/HowardWang818/OuOPlayer/releases/latest">arm64-v8a.apk</a><span>Android・大多數手機</span></div>
+    <div class="file"><a data-file="windows-setup.exe" data-name href="https://github.com/HowardWang818/OuOPlayer/releases/latest">windows-setup.exe</a><span>Windows・安裝檔</span></div>
+    <details>
+      <summary>其他檔案</summary>
+      <div class="file"><a data-file="armeabi-v7a.apk" data-name href="https://github.com/HowardWang818/OuOPlayer/releases/latest">armeabi-v7a.apk</a><span>Android・舊手機</span></div>
+      <div class="file"><a data-file="x86_64.apk" data-name href="https://github.com/HowardWang818/OuOPlayer/releases/latest">x86_64.apk</a><span>Android・模擬器、Chromebook</span></div>
+      <div class="file"><a data-file="windows-x64.zip" data-name href="https://github.com/HowardWang818/OuOPlayer/releases/latest">windows-x64.zip</a><span>Windows・免安裝</span></div>
+    </details>
+    <details>
+      <summary>安裝步驟</summary>
+      <h3>Android</h3>
+      <ol>
+        <li>下載 arm64-v8a 版，點開檔案</li>
+        <li>出現「不允許安裝未知的應用程式」時，按「設定」→ 開啟「允許這個來源」→ 返回</li>
+        <li>按「安裝」。Play 安全防護跳出警告時，按「更多詳細資料」→「仍要安裝」</li>
+      </ol>
+      <h3>Windows</h3>
+      <ol>
+        <li>下載 setup.exe 並執行</li>
+        <li>出現「Windows 已保護您的電腦」時，按「其他資訊」→「仍要執行」</li>
+        <li>安裝版之後會自動更新；zip 免安裝版要自己下載新版本</li>
+      </ol>
+    </details>
+  </section>
+
+  <footer>
+    <a href="https://github.com/HowardWang818/OuOPlayer">GitHub</a>
+    <a href="https://github.com/HowardWang818/OuOPlayer/releases">舊版本</a>
+    <a href="https://github.com/HowardWang818/OuOPlayer/issues">回報問題</a>
+    <a href="https://github.com/HowardWang818/OuOPlayer/blob/main/docs/PRIVACY.md">隱私權政策</a>
+  </footer>
+</main>
+
+<script>
+// 每種檔案各自找最近一個有它的版本（有些版本只有手機版）。讀不到就保留 GitHub 下載頁的連結。
+fetch('https://api.github.com/repos/HowardWang818/OuOPlayer/releases?per_page=30')
+  .then(function (r) { if (!r.ok) throw r.status; return r.json(); })
+  .then(function (list) {
+    var releases = list.filter(function (r) { return !r.draft && !r.prerelease; });
+    if (!releases.length) return;
+    document.getElementById('version').textContent = releases[0].tag_name.replace(/^v/, '') + '・';
+    document.querySelectorAll('[data-file]').forEach(function (link) {
+      for (var i = 0; i < releases.length; i++) {
+        var asset = releases[i].assets.find(function (a) { return a.name.endsWith(link.dataset.file); });
+        if (!asset) continue;
+        link.href = asset.browser_download_url;
+        if ('name' in link.dataset) link.textContent = asset.name;
+        return;
+      }
+    });
+  })
+  .catch(function () {});
+</script>
+</body>
+</html>

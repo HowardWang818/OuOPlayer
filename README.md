@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/HowardWang818/OuOPlayer/releases/latest"><b>下載最新版</b></a>
+  <a href="https://ouoplayer.pages.dev"><b>下載最新版</b></a>
 </p>
 
 ## 截圖
