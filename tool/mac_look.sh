@@ -2,6 +2,7 @@
 # Run by .github/workflows/mac.yml: opens the built app on the build machine
 # with a few songs in ~/Music and takes pictures of it.
 set -u
+cd "$(dirname "$0")/.."
 app=build/macos/Build/Products/Release/OuOPlayer.app
 mkdir -p look ~/Music/測試專輯
 cp test/fixtures/tone.* ~/Music/測試專輯/

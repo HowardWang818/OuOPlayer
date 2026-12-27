@@ -1,6 +1,7 @@
-# The Mac version (0.1.0 on, its own number until the user joins it with the
-# phone's and Windows'). Runs on the `mac` branch only; the .dmg is this run's
-# artifact, nothing is published.
+# The Mac version (its own number, tool/mac_version, until the user joins it
+# with the phone's and Windows'). Runs on the `mac` branch only; the .dmg is
+# this run's artifact, nothing is published. An Apple and an Intel machine:
+# each builds for both kinds.
 name: Mac
 
 on:
@@ -15,62 +16,45 @@ concurrency:
   group: mac-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  MAC_VERSION: 0.1.0
-  FLUTTER_VERSION: 3.47.7
-
 jobs:
   build:
-    runs-on: macos-15
-    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      OUO_WORK: ${{ github.workspace }}/../ouo-work
+      OUO_SRC: ${{ github.workspace }}
+      # As on a Mac that has nothing but Xcode.
+      OUO_OWN_PODS: "1"
     steps:
       - uses: actions/checkout@v4
-      - name: Flutter
-        run: |
-          git clone --quiet --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
-          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/flutter/bin/flutter" --version
-      - run: flutter pub get --enforce-lockfile
-      - name: Mac tests
-        run: flutter test test/mac010_test.dart
-      # The podspec does this too, but says nothing when it fails.
-      - name: libmpv
-        run: |
-          cd third_party/media_kit_libs_macos_video/macos
-          make
-          ls -la Frameworks Frameworks/.symlinks/mpv Frameworks/.symlinks/mpv/ Frameworks/.symlinks/mpv/*/
-      - name: Playback check, build
-        run: |
-          flutter build macos --release -t tool/mac_check.dart
-          mkdir -p "$RUNNER_TEMP/check"
-          ditto build/macos/Build/Products/Release/OuOPlayer.app "$RUNNER_TEMP/check/Check.app"
-      - name: Playback check
-        run: |
-          export OUO_CHECK_DIR="$PWD/test/fixtures"
-          perl -e 'alarm 120; exec @ARGV' "$RUNNER_TEMP/check/Check.app/Contents/MacOS/OuOPlayer" 2>&1 | tee check.log
-          grep -q "CHECK plain OK" check.log
       - name: Build OuOPlayer
-        run: flutter build macos --release --build-name "$MAC_VERSION" --build-number "$GITHUB_RUN_NUMBER" --dart-define=OUO_VERSION="$MAC_VERSION"
-      - name: Sign (ad hoc) and package
-        run: |
-          app=build/macos/Build/Products/Release/OuOPlayer.app
-          codesign --force --deep --sign - "$app"
-          codesign --verify --deep --strict "$app"
-          lipo -archs "$app/Contents/MacOS/OuOPlayer"
-          mkdir dmg && ditto "$app" dmg/OuOPlayer.app && ln -s /Applications dmg/Applications
-          hdiutil create -quiet -volname OuOPlayer -srcfolder dmg -format UDZO "OuOPlayer-$MAC_VERSION-mac.dmg"
-          shasum -a 256 *.dmg; ls -lh *.dmg
+        run: bash tool/mac_build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: OuOPlayer-${{ env.MAC_VERSION }}-mac
-          path: OuOPlayer-*.dmg
+          name: OuOPlayer-${{ matrix.os }}
+          path: ${{ github.workspace }}/../ouo-work/OuOPlayer-*.dmg
           if-no-files-found: error
       - name: Open it and look
         run: bash tool/mac_look.sh
+      - name: Mac tests
+        if: always()
+        run: |
+          export PATH="$OUO_WORK/flutter/bin:$PATH"
+          flutter test test/mac010_test.dart
+      - name: Playback check
+        if: always()
+        run: |
+          export GEM_HOME="$OUO_WORK/gems" GEM_PATH="$OUO_WORK/gems" LANG=en_US.UTF-8
+          export PATH="$OUO_WORK/flutter/bin:$OUO_WORK/gems/bin:$PATH" OUO_CHECK_DIR="$PWD/test/fixtures"
+          flutter build macos --release -t tool/mac_check.dart
+          perl -e 'alarm 120; exec @ARGV' build/macos/Build/Products/Release/OuOPlayer.app/Contents/MacOS/OuOPlayer 2>&1 | tee look/check.log
+          grep -q "CHECK plain OK" look/check.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: look
-          path: |
-            look/
-            check.log
+          name: look-${{ matrix.os }}
+          path: look/
