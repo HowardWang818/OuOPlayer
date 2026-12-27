@@ -3,7 +3,8 @@
 # Run `pod lib lint media_kit_libs_macos_video.podspec` to validate before publishing.
 #
 Pod::Spec.new do |s|
-  system("make")
+  # OuOPlayer patch: a failed download stops the build instead of going on.
+  system("make") or raise "libmpv: make failed"
 
   s.name             = 'media_kit_libs_macos_video'
   s.version          = '1.1.5'

@@ -2,7 +2,7 @@
 # most audio filters, which the app's equalizer and normalization need.
 all: Frameworks/*.xcframework Frameworks/.symlinks
 
-MPV_XCFRAMEWORKS_VERSION=v0.7.2
+MPV_XCFRAMEWORKS_VERSION=v0.7.3
 MPV_XCFRAMEWORKS_SHA256SUM=dd9928fff9c97329e17f69fe8ef0d621cf458f9f70847955f84b4eb1e9047b09
 
 TAR=tar
