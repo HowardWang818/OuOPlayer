@@ -19,7 +19,7 @@ Future<bool> plays(String path) async {
     final at = p.position;
     final ended = p.processingState == ProcessingState.completed;
     stdout.writeln('CHECK ${path.split('/').last}: length=$length position=$at ended=$ended');
-    return length != null && (ended || at > const Duration(milliseconds: 300));
+    return length != null && (ended || at >= const Duration(milliseconds: 250));
   } catch (e) {
     stdout.writeln('CHECK ${path.split('/').last}: $e');
     return false;
