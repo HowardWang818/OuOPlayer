@@ -22,6 +22,14 @@ class TitleBar extends ConsumerStatefulWidget {
 class _TitleBarState extends ConsumerState<TitleBar> with WindowListener {
   bool _maximized = false;
 
+  /// The Mac's own buttons follow the window's light or dark, not the app's.
+  Brightness? _told;
+  void _tell(Brightness b) {
+    if (!isMac || _told == b) return;
+    _told = b;
+    windowManager.setBrightness(b).catchError((Object _) {});
+  }
+
   @override
   void initState() {
     super.initState();
@@ -49,6 +57,7 @@ class _TitleBarState extends ConsumerState<TitleBar> with WindowListener {
     final color = tint ?? AppTheme.palette(context).frame;
     final ink = tint == null ? theme.brightness : ThemeData.estimateBrightnessForColor(tint);
     final backdrop = ref.watch(titleBarBackdropProvider);
+    _tell(ink);
     return Material(
       type: MaterialType.transparency,
       child: AnimatedContainer(

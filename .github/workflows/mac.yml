@@ -57,6 +57,9 @@ jobs:
           mkdir -p look
           flutter build macos --release -t tool/mac_check.dart
           perl -e 'alarm 120; exec @ARGV' build/macos/Build/Products/Release/OuOPlayer.app/Contents/MacOS/OuOPlayer 2>&1 | tee look/check.log
+          # mpv plays on without a filter it does not have, so "filters OK" alone
+          # proves nothing. The Mac has no equalizer yet: told, not failed.
+          if grep -q "No such filter" look/check.log; then echo "::warning::libmpv lacks a filter the equalizer needs"; fi
           grep -q "CHECK plain OK" look/check.log
       - uses: actions/upload-artifact@v4
         if: always()

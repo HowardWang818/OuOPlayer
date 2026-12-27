@@ -13,6 +13,10 @@
 		<string>zh-Hant</string>
 		<string>en</string>
 	</array>
+	<!-- Flutter 3.47's new renderer draws broken letters and icons on the Mac
+	     (seen on macOS 15 and 26); the one before it draws them right. -->
+	<key>FLTEnableImpeller</key>
+	<false/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.music</string>
 	<key>NSDesktopFolderUsageDescription</key>

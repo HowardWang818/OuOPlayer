@@ -67,7 +67,11 @@ void main() {
   });
 
   testWidgets('標題列只留拖曳的地方，按鈕用 Mac 自己的', (t) async {
-    mock('window_manager', (c) async => false);
+    final told = <Object?>[];
+    mock('window_manager', (c) async {
+      if (c.method == 'setBrightness') told.add((c.arguments as Map)['brightness']);
+      return false;
+    });
     Future<void> show() async {
       await t.pumpWidget(ProviderScope(key: UniqueKey(), child: const MaterialApp(home: Column(children: [TitleBar()]))));
       await t.pump(const Duration(milliseconds: 400));
@@ -76,6 +80,7 @@ void main() {
     await show();
     expect(find.byType(DragToMoveArea), findsOneWidget);
     expect(find.byType(WindowCaptionButton), findsNothing);
+    expect(told, ['light'], reason: 'the three buttons as light or dark as the app');
     debugMac = false;
     await show();
     expect(find.byType(WindowCaptionButton), findsNWidgets(3));
@@ -128,6 +133,7 @@ void main() {
     for (final f in ['Release', 'DebugProfile']) {
       expect(read('macos/Runner/$f.entitlements'), contains('<key>com.apple.security.app-sandbox</key>\n\t<false/>'));
     }
+    expect(read('macos/Runner/Info.plist'), contains('<key>FLTEnableImpeller</key>\n\t<false/>'), reason: 'the new renderer breaks letters');
     final menu = read('macos/Runner/Base.lproj/MainMenu.xib');
     expect(menu, isNot(contains('keyEquivalent="a"')));
     expect(menu, isNot(contains('keyEquivalent="f" id="Xz5')));
