@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the Mac version on any Mac with Xcode 15 or newer:
+# Builds the Mac version on any Mac with Xcode 26 or newer:
 #
 #   curl -fsSL https://raw.githubusercontent.com/HowardWang818/OuOPlayer/mac/tool/mac_build.sh | bash
 #
@@ -25,7 +25,7 @@ main() {
   fi
   xcodebuild -version 2> /dev/null || { echo "請先打開 Xcode 一次，按同意並等它準備好，再執行一次"; exit 1; }
   local major; major=$(xcodebuild -version | sed -n 's/^Xcode \([0-9]*\).*/\1/p')
-  [ "$major" -ge 15 ] || { echo "Xcode 太舊，需要 15 以上"; exit 1; }
+  [ "$major" -ge 26 ] || { echo "Xcode 太舊，需要 26 以上"; exit 1; }
   xcodebuild -checkFirstLaunchStatus || { echo "請先打開 Xcode 一次，按同意並等它準備好，再執行一次"; exit 1; }
 
   echo "2/5 準備 Flutter $FLUTTER_VERSION"

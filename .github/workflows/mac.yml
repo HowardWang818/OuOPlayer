@@ -29,6 +29,12 @@ jobs:
       OUO_SRC: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
+      # video_player needs Swift 6.2 (Xcode 26); macos-15 starts with 16.4.
+      - name: Xcode 26
+        run: |
+          x=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$x/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$x/Contents/Developer" xcodebuild -version
       - name: Build OuOPlayer
         run: bash tool/mac_build.sh
       - uses: actions/upload-artifact@v4
