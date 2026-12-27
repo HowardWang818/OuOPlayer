@@ -17,7 +17,12 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    # Two kinds of Apple machine wait side by side: either one's result will do.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
       OUO_WORK: /Users/runner/ouo-work
@@ -28,7 +33,7 @@ jobs:
         run: bash tool/mac_build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: OuOPlayer-mac
+          name: OuOPlayer-${{ matrix.os }}
           path: /Users/runner/ouo-work/OuOPlayer-*.dmg
           if-no-files-found: error
       - name: Open it and look
@@ -50,5 +55,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: look
+          name: look-${{ matrix.os }}
           path: look/
