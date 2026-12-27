@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../config/platform.dart';
 import '../../data/models/track.dart';
 import '../../providers/providers.dart';
 import '../../providers/sync_provider.dart';
@@ -96,7 +97,7 @@ class TrackTile extends ConsumerWidget {
       selectedTileColor: AppTheme.accent(context).withValues(alpha: 0.15),
       // While selecting, a tap (or Ctrl/Shift+click on desktop) toggles the row.
       onTap: selection != null &&
-              (selecting || HardwareKeyboard.instance.isControlPressed || HardwareKeyboard.instance.isShiftPressed)
+              (selecting || (isMac ? HardwareKeyboard.instance.isMetaPressed : HardwareKeyboard.instance.isControlPressed) || HardwareKeyboard.instance.isShiftPressed)
           ? select
           : onTap,
       onLongPress: selection == null ? null : select,
@@ -190,7 +191,7 @@ Future<void> showMissingSongMenu(BuildContext context, WidgetRef ref, Track trac
               Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PickReplacementPage(missing: track)));
             },
           ),
-          ListTile(
+          if (hasDownloads) ListTile(
             leading: const Icon(Icons.download_rounded),
             title: const Text('下載'),
             onTap: () {

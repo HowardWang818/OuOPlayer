@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../config/platform.dart';
 import '../../data/db/database.dart';
 import '../../data/models/track.dart';
 import '../../providers/providers.dart';
@@ -274,13 +275,13 @@ class CollectionPage extends ConsumerWidget {
                       await downloadMvsFor(context, ref, tracks, listName: name);
                   }
                 },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'queue', child: Text('加入佇列')),
-                  PopupMenuItem(value: 'export', child: Text('複製／匯出歌單')),
-                  PopupMenuItem(value: 'lyrics', child: Text('找歌詞')),
-                  PopupMenuItem(value: 'covers', child: Text('找封面')),
-                  PopupMenuItem(value: 'native', child: Text('找原文歌名')),
-                  PopupMenuItem(value: 'mv', child: Text('下載全部 MV')),
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'queue', child: Text('加入佇列')),
+                  const PopupMenuItem(value: 'export', child: Text('複製／匯出歌單')),
+                  const PopupMenuItem(value: 'lyrics', child: Text('找歌詞')),
+                  const PopupMenuItem(value: 'covers', child: Text('找封面')),
+                  const PopupMenuItem(value: 'native', child: Text('找原文歌名')),
+                  if (hasMvs) const PopupMenuItem(value: 'mv', child: Text('下載全部 MV')),
                 ],
               ),
             if (kind == CollectionKind.playlist)
@@ -358,7 +359,7 @@ class CollectionPage extends ConsumerWidget {
                   const PopupMenuItem(value: 'lyrics', child: Text('找歌詞')),
                   const PopupMenuItem(value: 'covers', child: Text('找封面')),
                   const PopupMenuItem(value: 'native', child: Text('找原文歌名')),
-                  const PopupMenuItem(value: 'mv', child: Text('下載全部 MV')),
+                  if (hasMvs) const PopupMenuItem(value: 'mv', child: Text('下載全部 MV')),
                   const PopupMenuItem(value: 'dedupe', child: Text('移除重複的歌曲')),
                   const PopupMenuItem(value: 'delete', child: Text('刪除播放清單')),
                 ],
@@ -449,7 +450,7 @@ class CollectionPage extends ConsumerWidget {
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => PickSongsPage(playlistId: playlistId!, playlistName: info?.name ?? name))),
                 ),
-              if (kind == CollectionKind.playlist)
+              if (hasDownloads && kind == CollectionKind.playlist)
                 IconButton(
                   tooltip: '下載到這個播放清單',
                   // In the theme colour while the list has missing songs.

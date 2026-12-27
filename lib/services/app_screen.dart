@@ -1,7 +1,7 @@
-import 'dart:io';
-
 import 'package:flutter/widgets.dart';
 import 'package:window_manager/window_manager.dart';
+
+import '../config/platform.dart';
 
 /// Whether the app's screen can be seen (a play without one syncs the list
 /// queues first).
@@ -10,10 +10,10 @@ import 'package:window_manager/window_manager.dart';
 /// lifecycle state at all: that is no screen, though it used to pass for one.
 bool visibleIn(AppLifecycleState? state) => state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
 
-/// [visibleIn], and on Windows a window that is shown and not minimised (in
+/// [visibleIn], and on a computer a window that is shown and not minimised (in
 /// the tray, or started there, there is none).
 Future<bool> appOnScreen() async {
-  if (Platform.isWindows) {
+  if (isDesktop) {
     try {
       return await windowManager.isVisible() && !await windowManager.isMinimized();
     } catch (_) {

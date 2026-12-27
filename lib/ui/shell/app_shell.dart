@@ -1,10 +1,10 @@
-import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../config/platform.dart';
 import '../../providers/providers.dart';
 import '../../services/window_state.dart';
 import '../../theme/app_theme.dart';
@@ -27,12 +27,14 @@ import '../widgets/track_selection.dart';
 import 'app_shortcuts.dart';
 import '../../theme/looks.dart';
 
-const _tabs = [
+const _allTabs = [
   (icon: Icons.home_outlined, active: Icons.home, label: '首頁'),
   (icon: Icons.search, active: Icons.search, label: '搜尋'),
   (icon: Icons.library_music_outlined, active: Icons.library_music, label: '音樂庫'),
   (icon: Icons.download_outlined, active: Icons.download, label: '下載'),
 ];
+
+List<({IconData icon, IconData active, String label})> get _tabs => _allTabs.sublist(0, hasDownloads ? 4 : 3);
 
 Widget _tabPage(int i) => switch (i) {
       0 => const HomePage(),
@@ -67,12 +69,12 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void initState() {
     super.initState();
-    if (Platform.isWindows) FocusManager.instance.addEarlyKeyEventHandler(_onKey);
+    if (isDesktop) FocusManager.instance.addEarlyKeyEventHandler(_onKey);
   }
 
   @override
   void dispose() {
-    if (Platform.isWindows) FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
+    if (isDesktop) FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
     super.dispose();
   }
 
@@ -301,7 +303,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       );
     }
 
-    final desktop = Platform.isWindows;
+    final desktop = isDesktop;
     final layout = ref.watch(desktopLayoutProvider);
     final notifier = ref.read(desktopLayoutProvider.notifier);
     return Scaffold(

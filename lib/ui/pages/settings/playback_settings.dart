@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../config/platform.dart';
 import '../../../providers/providers.dart';
 import '../../../services/equalizer.dart';
 import '../../../services/sleep_timer.dart';
@@ -17,7 +18,7 @@ class PlaybackSettingsPage extends ConsumerWidget {
     final s = ref.watch(settingsProvider);
     final n = ref.read(settingsProvider.notifier);
     return SettingsSectionPage(title: '播放', children: [
-      SettingTile(
+      if (hasSoundEffects) SettingTile(
         action: '開啟',
         leading: const Icon(Icons.graphic_eq),
         title: const Text('等化器'),
@@ -45,14 +46,14 @@ class PlaybackSettingsPage extends ConsumerWidget {
           onSelectionChanged: (v) => n.setFadeMs(v.first),
         ),
       ),
-      SettingSwitch(
+      if (hasSoundEffects) SettingSwitch(
         secondary: const Icon(Icons.equalizer),
         title: const Text('音量標準化'),
         subtitle: const Text('讓每首歌聽起來一樣大聲'),
         value: s.normalizeVolume,
         onChanged: n.setNormalizeVolume,
       ),
-      if (s.normalizeVolume)
+      if (hasSoundEffects && s.normalizeVolume)
         Padding(
           padding: const EdgeInsets.fromLTRB(72, 0, 16, 8),
           child: SegmentedButton<NormalizeLevel>(

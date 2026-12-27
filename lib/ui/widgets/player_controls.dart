@@ -1,10 +1,9 @@
-import 'dart:io';
-
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../../config/platform.dart';
 import '../../data/models/track.dart';
 import '../../providers/providers.dart';
 import '../../theme/app_theme.dart';
@@ -85,7 +84,7 @@ class PlayPauseButton extends ConsumerWidget {
             backgroundColor: onBg,
             foregroundColor: AppTheme.controlSymbol(context),
             fixedSize: Size(size, size),
-            overlayColor: Platform.isWindows ? Colors.transparent : null,
+            overlayColor: isDesktop ? Colors.transparent : null,
           ).copyWith(
             backgroundColor: !AppTheme.colouredControls(context)
                 ? null

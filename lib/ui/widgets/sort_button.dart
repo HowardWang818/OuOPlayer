@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../config/platform.dart';
 import '../../services/track_sort.dart';
 
 /// Sort menu for a song list plus an ↑/↓ button for the direction.
@@ -13,7 +14,7 @@ class TrackSortButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final keys = TrackSortKey.values.where((k) => allowCustom || k != TrackSortKey.custom);
+    final keys = TrackSortKey.values.where((k) => (allowCustom || k != TrackSortKey.custom) && (hasMvs || k != TrackSortKey.mv));
     String label(TrackSortKey k) => k == TrackSortKey.custom ? customLabel : k.label;
     final up = !sort.descending;
     final direction = switch (sort.key) {

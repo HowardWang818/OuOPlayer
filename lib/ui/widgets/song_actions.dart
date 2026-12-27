@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../config/platform.dart';
 import '../../data/models/track.dart';
 import '../../providers/providers.dart';
 import '../pages/cover_fix_page.dart';
@@ -81,8 +82,8 @@ List<SongAction> songActions(WidgetRef ref, List<Track> tracks, {String? removeL
       SongAction('move', n('移到資料夾…')),
       SongAction('lyrics', n('找歌詞')),
       SongAction('native', n('找原文歌名')),
-      if (noMv > 0) SongAction('mv_download', many ? '下載 MV（$noMv 首）' : '下載 MV'),
-      if (!many && noMv == 0) const SongAction('mv_delete', '刪除 MV', danger: true),
+      if (hasMvs && noMv > 0) SongAction('mv_download', many ? '下載 MV（$noMv 首）' : '下載 MV'),
+      if (hasMvs && !many && noMv == 0) const SongAction('mv_delete', '刪除 MV', danger: true),
       SongAction('hide', n('從音樂庫隱藏')),
       SongAction('delete', n(ref.read(settingsProvider).deletePermanently ? '永久刪除檔案' : '刪除檔案'), danger: true),
     ],

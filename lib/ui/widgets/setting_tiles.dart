@@ -1,6 +1,6 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
+
+import '../../config/platform.dart';
 
 /// Windows: the rounded small button on the right of a settings row.
 class SettingButton extends StatelessWidget {
@@ -37,7 +37,7 @@ class SettingTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!Platform.isWindows) {
+    if (!isDesktop) {
       return ListTile(leading: leading, title: title, subtitle: subtitle, trailing: trailing, onTap: onTap, enabled: enabled, isThreeLine: isThreeLine);
     }
     final keep = trailing is Icon ? null : trailing;
@@ -62,7 +62,7 @@ class SettingSwitch extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
 
   @override
-  Widget build(BuildContext context) => Platform.isWindows
+  Widget build(BuildContext context) => isDesktop
       ? ListTile(leading: secondary, title: title, subtitle: subtitle, trailing: Switch(value: value, onChanged: onChanged))
       : SwitchListTile(secondary: secondary, title: title, subtitle: subtitle, value: value, onChanged: onChanged);
 }
@@ -75,7 +75,7 @@ class SettingCheck extends StatelessWidget {
   final ValueChanged<bool?>? onChanged;
 
   @override
-  Widget build(BuildContext context) => Platform.isWindows
+  Widget build(BuildContext context) => isDesktop
       ? ListTile(leading: secondary, title: title, trailing: Checkbox(value: value, onChanged: onChanged))
       : CheckboxListTile(secondary: secondary, title: title, value: value, onChanged: onChanged);
 }

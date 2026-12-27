@@ -1,8 +1,7 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../config/platform.dart';
 import '../../../providers/providers.dart';
 import '../../../providers/theme_provider.dart';
 import '../../../theme/looks.dart';
@@ -24,7 +23,7 @@ class AppearanceSettingsPage extends ConsumerWidget {
     final looks = ref.watch(looksProvider);
     final set = ref.read(looksProvider.notifier).set;
     return SettingsSectionPage(title: '外觀', children: [
-      const SettingTile(leading: Icon(Icons.contrast), title: Text('深色／淺色'), subtitle: Text('每個主題都有深色和淺色；跟隨系統會隨手機或 Windows 切換')),
+      SettingTile(leading: const Icon(Icons.contrast), title: const Text('深色／淺色'), subtitle: Text('每個主題都有深色和淺色；跟隨系統會隨手機或${isMac ? ' Mac ' : ' Windows '}切換')),
       _choices<ThemeMode>(
         {ThemeMode.dark: '深色', ThemeMode.light: '淺色', ThemeMode.system: '跟隨系統'},
         mode,
@@ -63,7 +62,7 @@ class AppearanceSettingsPage extends ConsumerWidget {
       SettingTile(
         leading: const Icon(Icons.font_download_outlined),
         title: const Text('歌名字體'),
-        subtitle: Text(Platform.isWindows ? '播放條、右側欄、佇列和播放頁的歌名與歌手' : '播放條、佇列和播放頁的歌名'),
+        subtitle: Text(isDesktop ? '播放條、右側欄、佇列和播放頁的歌名與歌手' : '播放條、佇列和播放頁的歌名'),
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(72, 0, 16, 8),

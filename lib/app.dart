@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'config/platform.dart';
 import 'data/models/track.dart';
 import 'providers/providers.dart';
 import 'services/debug_log.dart';
@@ -67,7 +68,7 @@ class OuoApp extends ConsumerWidget {
       theme: AppTheme.build(colors.light, looks: looks),
       darkTheme: AppTheme.build(colors.dark, looks: looks),
       themeMode: mode,
-      builder: Platform.isWindows ? (_, child) => Column(children: [const TitleBar(), Expanded(child: child!)]) : null,
+      builder: isDesktop ? (_, child) => Column(children: [const TitleBar(), Expanded(child: child!)]) : null,
       home: const UpdateWatcher(child: MissingFilesWatcher(child: FirstRunGate(child: AppShell()))),
     );
   }

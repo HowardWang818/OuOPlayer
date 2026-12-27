@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../config/platform.dart';
 import '../../data/models/track.dart';
 import '../../providers/providers.dart';
 import '../../services/artists.dart';
@@ -82,15 +83,15 @@ Future<void> showEpisodeNotes(BuildContext context, WidgetRef? ref, Track episod
 bool isLocalFile(Track t) => !t.isRemote && t.uri.isNotEmpty && t.source != TrackSource.missing && t.source != TrackSource.podcast;
 
 /// 打開資料夾 (the one way, 1.20.10: songs of the library and downloads).
-/// Windows: File Explorer with the file selected. Android: the system Files
+/// A computer: File Explorer or the Finder with the file selected. Android: the system Files
 /// app at its folder; where that isn't possible, the folder's path to copy.
 Future<void> showInFolder(BuildContext context, String path) async {
   if (!File(path).existsSync() && !Directory(path).existsSync()) {
     toast(context, '找不到這個檔案');
     return;
   }
-  if (Platform.isWindows) {
-    await Process.run('explorer.exe', ['/select,', path]);
+  if (isDesktop) {
+    await revealFile(path);
     return;
   }
   final dir = Directory(path).existsSync() ? path : File(path).parent.path;

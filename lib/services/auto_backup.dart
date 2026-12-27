@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../config/platform.dart';
 import '../data/db/database.dart';
 import 'backup.dart';
 
@@ -160,10 +161,10 @@ class AutoBackup {
   static const prefix = 'OuOPlayer自動備份_';
   static const keep = 10;
 
-  /// Documents/OuOPlayer/備份 on the phone and on Windows.
+  /// Documents/OuOPlayer/備份 on the phone and on a computer.
   static Future<String> defaultDir() async {
     if (Platform.isAndroid) return '/storage/emulated/0/Documents/OuOPlayer/備份';
-    if (Platform.isWindows) return p.join(Platform.environment['USERPROFILE'] ?? '', 'Documents', 'OuOPlayer', '備份');
+    if (isDesktop) return p.join(homeFolder, 'Documents', 'OuOPlayer', '備份');
     return p.join((await getApplicationDocumentsDirectory()).path, 'OuOPlayer', '備份');
   }
 

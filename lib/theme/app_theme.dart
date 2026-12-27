@@ -1,7 +1,6 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
+import '../config/platform.dart';
 import 'looks.dart';
 import 'themes.dart';
 
@@ -19,7 +18,7 @@ class PaletteExtension extends ThemeExtension<PaletteExtension> {
 }
 
 class AppTheme {
-  static bool get _desktop => Platform.isWindows;
+  static bool get _desktop => isDesktop;
 
   /// The palette here (晴空's for a theme not built by [build], e.g. tests).
   static Palette palette(BuildContext context) {

@@ -3,9 +3,10 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../config/platform.dart';
 import '../../providers/providers.dart';
 
-/// Windows: what a key can do (設定 → 快捷鍵).
+/// On a computer: what a key can do (設定 → 快捷鍵).
 enum AppAction {
   playPause('播放／暫停'),
   playPause2('播放／暫停（第二組）'),
@@ -66,7 +67,7 @@ final Map<int, String> keyNames = {
   PhysicalKeyboardKey.delete.usbHidUsage: 'Delete',
 };
 
-/// A key with the modifiers held.
+/// A key with the modifiers held. [ctrl]: ⌘ on the Mac.
 class KeyCombo {
   const KeyCombo(this.key, {this.ctrl = false, this.shift = false, this.alt = false});
   final int key;
@@ -74,12 +75,14 @@ class KeyCombo {
 
   factory KeyCombo.ofEvent(KeyEvent e) {
     final k = HardwareKeyboard.instance;
-    return KeyCombo(e.physicalKey.usbHidUsage, ctrl: k.isControlPressed, shift: k.isShiftPressed, alt: k.isAltPressed);
+    return KeyCombo(e.physicalKey.usbHidUsage, ctrl: isMac ? k.isMetaPressed : k.isControlPressed, shift: k.isShiftPressed, alt: k.isAltPressed);
   }
 
   bool get isEscape => key == _escape;
 
-  String get label => [if (ctrl) 'Ctrl', if (shift) 'Shift', if (alt) 'Alt', keyNames[key] ?? '?'].join('+');
+  String get label => isMac
+      ? '${alt ? '⌥' : ''}${shift ? '⇧' : ''}${ctrl ? '⌘' : ''}${keyNames[key] ?? '?'}'
+      : [if (ctrl) 'Ctrl', if (shift) 'Shift', if (alt) 'Alt', keyNames[key] ?? '?'].join('+');
 
   String get code => '${ctrl ? 1 : 0}${shift ? 1 : 0}${alt ? 1 : 0}:$key';
 

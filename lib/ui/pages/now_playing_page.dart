@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../config/platform.dart';
 import '../../data/models/track.dart';
 import '../../providers/providers.dart';
 import '../../theme/app_theme.dart';
@@ -54,17 +55,17 @@ class NowPlayingPage extends ConsumerWidget {
     final topInk = ThemeData.estimateBrightnessForColor(color) == Brightness.dark ? Colors.white : const Color(0xFF111111);
     final showLyrics = ref.watch(showLyricsProvider);
     // 1.29.0 🎵／歌詞／📺: which one the page shows.
-    final showMv = ref.watch(showMvProvider);
+    final showMv = hasMvs && ref.watch(showMvProvider);
     final view = showMv ? 2 : (showLyrics ? 1 : 0);
     void select(int i) {
       ref.read(showLyricsProvider.notifier).set(i == 1);
       ref.read(showMvProvider.notifier).set(i == 2);
     }
     // Windows: the queue stays on the right.
-    final queueBeside = Platform.isWindows && wide;
+    final queueBeside = isDesktop && wide;
     final font = ref.watch(songFontProvider);
     // Windows: the window has more room than the side panel's lyrics.
-    final lyricsSize = Platform.isWindows ? 1.3 : 1.0;
+    final lyricsSize = isDesktop ? 1.3 : 1.0;
     // Light theme: dark text stays readable all over the gradient.
     final box = !AppTheme.colouredControls(context)
         ? null
@@ -151,7 +152,7 @@ class NowPlayingPage extends ConsumerWidget {
       body: Stack(children: [
         // Windows: the page starts below the title bar, which shows the top of
         // the same picture.
-        if (blurred) Positioned.fill(child: BlurredCover(art: track.art!, veil: veil, offset: Platform.isWindows ? TitleBar.height : 0)),
+        if (blurred) Positioned.fill(child: BlurredCover(art: track.art!, veil: veil, offset: isDesktop ? TitleBar.height : 0)),
         AnimatedContainer(
         duration: const Duration(milliseconds: 500),
         decoration: BoxDecoration(
@@ -225,7 +226,7 @@ class NowPlayingPage extends ConsumerWidget {
                           child: _ViewPager(view: view, onSwiped: select, pages: [
                             cover,
                             LyricsInk.on(lyricsBg, child: LyricsView(size: lyricsSize)),
-                            MvPanel(track: track),
+                            if (hasMvs) MvPanel(track: track),
                           ]),
                         ),
                         const SizedBox(height: 24),
@@ -326,7 +327,7 @@ class _ViewSwitch extends StatelessWidget {
     final on = AppTheme.accent(context);
     final off = Theme.of(context).colorScheme.onSurfaceVariant;
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-      for (var i = 0; i < _icons.length; i++)
+      for (var i = 0; i < (hasMvs ? 3 : 2); i++)
         IconButton(
           tooltip: _icons[i].$2,
           isSelected: view == i,

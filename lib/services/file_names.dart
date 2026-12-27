@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../config/platform.dart';
 import '../data/db/database.dart';
 import '../data/models/track.dart';
 import 'download_service.dart';
@@ -68,7 +69,7 @@ class FileNames {
     final target = targetFor(t, name);
     if (target == t.uri) return t;
     try {
-      if (Platform.isWindows && target.toLowerCase() == t.uri.toLowerCase()) {
+      if (isDesktop && target.toLowerCase() == t.uri.toLowerCase()) {
         // Only the case changes: through a temporary name.
         final tmp = '$target.ouo-rename';
         await file.rename(tmp);

@@ -9,6 +9,7 @@ import 'package:media_kit_video/media_kit_video.dart' as mkv;
 import 'package:video_player/video_player.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../../config/platform.dart';
 import '../../data/models/mv.dart';
 import '../../providers/providers.dart';
 import '../../services/debug_log.dart';
@@ -316,7 +317,7 @@ Future<void> openMvFullScreen(BuildContext context, MvEntry mv) async {
     unawaited(_device.invokeMethod('cancelHeld').catchError((_) => null));
     await SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-  } else if (Platform.isWindows) {
+  } else if (isDesktop) {
     wasMaximized = await windowManager.isMaximized();
     await windowManager.setFullScreen(true);
   }
@@ -328,7 +329,7 @@ Future<void> openMvFullScreen(BuildContext context, MvEntry mv) async {
   if (Platform.isAndroid) {
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     await _backTo(wasPortrait);
-  } else if (Platform.isWindows) {
+  } else if (isDesktop) {
     await windowManager.setFullScreen(false);
     if (wasMaximized && !await windowManager.isMaximized()) await windowManager.maximize();
   }

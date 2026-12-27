@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../config/platform.dart';
 import '../../config/version.dart';
 import '../../providers/providers.dart';
 import '../../services/updater.dart';
@@ -236,7 +237,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
               trailing: _ready || _preparing ? null : FilledButton.tonal(onPressed: _prepare, child: const Text('下載')),
             ),
           ),
-        Card(
+        if (hasDownloads) Card(
           child: ListTile(
             leading: const Icon(Icons.folder_outlined),
             title: const Text('下載位置'),

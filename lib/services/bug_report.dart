@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import '../config/platform.dart';
 import '../config/links.dart';
 import '../config/version.dart';
 
@@ -16,7 +17,7 @@ class BugReport {
       } catch (_) {}
       return 'Android';
     }
-    return 'Windows ${Platform.operatingSystemVersion}';
+    return '${isMac ? 'macOS' : 'Windows'} ${Platform.operatingSystemVersion}';
   }
 
   /// The address of a new issue with [device] in its body.
@@ -31,7 +32,7 @@ class BugReport {
 
 
 ---
-OuOPlayer $appVersion（${Platform.isAndroid ? 'Android' : 'Windows'}）
+OuOPlayer $appVersion（${Platform.isAndroid ? 'Android' : isMac ? 'Mac' : 'Windows'}）
 $device''';
     return Uri.parse('$issuesUrl/new').replace(queryParameters: {'body': body}).toString();
   }

@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../../config/platform.dart';
 import '../../theme/app_theme.dart';
 import 'blurred_cover.dart';
 import 'song_font.dart';
 
-/// Windows: the bar along the top of the window, in the app's own colours,
+/// The bar along the top of the window, in the app's own colours,
 /// instead of the system's title bar. Drag it to move the window; double
 /// click to maximise.
 class TitleBar extends ConsumerStatefulWidget {
@@ -59,11 +60,14 @@ class _TitleBarState extends ConsumerState<TitleBar> with WindowListener {
           if (backdrop != null) Positioned.fill(child: BlurredCover(art: backdrop.art, veil: backdrop.veil)),
           Row(children: [
           const Expanded(child: DragToMoveArea(child: SizedBox.expand())),
+          // The Mac's own three buttons are at the left (WindowState.init).
+          if (!isMac) ...[
           WindowCaptionButton.minimize(brightness: ink, onPressed: windowManager.minimize),
           _maximized
               ? WindowCaptionButton.unmaximize(brightness: ink, onPressed: windowManager.unmaximize)
               : WindowCaptionButton.maximize(brightness: ink, onPressed: windowManager.maximize),
           WindowCaptionButton.close(brightness: ink, onPressed: windowManager.close),
+          ],
           ]),
         ]),
       ),

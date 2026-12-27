@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.Cocoa.XIB" version="3.0" toolsVersion="14490.70" targetRuntime="MacOSX.Cocoa" propertyAccessControl="none" useAutolayout="YES" customObjectInstantitationMethod="direct">
+    <dependencies>
+        <deployment identifier="macosx"/>
+        <plugIn identifier="com.apple.InterfaceBuilder.CocoaPlugin" version="14490.70"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <objects>
+        <customObject id="-2" userLabel="File's Owner" customClass="NSApplication">
+            <connections>
+                <outlet property="delegate" destination="Voe-Tx-rLC" id="GzC-gU-4Uq"/>
+            </connections>
+        </customObject>
+        <customObject id="-1" userLabel="First Responder" customClass="FirstResponder"/>
+        <customObject id="-3" userLabel="Application" customClass="NSObject"/>
+        <customObject id="Voe-Tx-rLC" customClass="AppDelegate" customModule="Runner" customModuleProvider="target">
+            <connections>
+                <outlet property="applicationMenu" destination="ou0-Ap-pMY" id="XBo-yE-nKs"/>
+                <outlet property="mainFlutterWindow" destination="QvC-M9-y7g" id="gIp-Ho-8D9"/>
+            </connections>
+        </customObject>
+        <customObject id="YLy-65-1bz" customClass="NSFontManager"/>
+        <menu title="Main Menu" systemMenu="main" id="AYu-sK-qS6">
+            <items>
+                <menuItem title="OuOPlayer" id="ou0-Ap-pMX"><modifierMask key="keyEquivalentModifierMask"/><menu key="submenu" title="OuOPlayer" systemMenu="apple" id="ou0-Ap-pMY"><items><menuItem title="關於 OuOPlayer" id="ou0-Ab-ouX"><modifierMask key="keyEquivalentModifierMask"/><connections><action selector="orderFrontStandardAboutPanel:" target="-1" id="ou0-Ab-ouZ"/></connections></menuItem>
+<menuItem isSeparatorItem="YES" id="ou0-Se-p1X"/>
+<menuItem title="服務" id="ou0-Sv-c1X"><modifierMask key="keyEquivalentModifierMask"/><menu key="submenu" title="服務" systemMenu="services" id="ou0-Sv-c2X"/></menuItem>
+<menuItem isSeparatorItem="YES" id="ou0-Se-p2X"/>
+<menuItem title="隱藏 OuOPlayer" keyEquivalent="h" id="ou0-Hi-deX"><connections><action selector="hide:" target="-1" id="ou0-Hi-deZ"/></connections></menuItem>
+<menuItem title="隱藏其他" keyEquivalent="h" id="ou0-Hi-otX"><modifierMask key="keyEquivalentModifierMask" option="YES" command="YES"/><connections><action selector="hideOtherApplications:" target="-1" id="ou0-Hi-otZ"/></connections></menuItem>
+<menuItem title="顯示全部" id="ou0-Sh-alX"><modifierMask key="keyEquivalentModifierMask"/><connections><action selector="unhideAllApplications:" target="-1" id="ou0-Sh-alZ"/></connections></menuItem>
+<menuItem isSeparatorItem="YES" id="ou0-Se-p3X"/>
+<menuItem title="結束 OuOPlayer" keyEquivalent="q" id="ou0-Qu-itX"><connections><action selector="terminate:" target="-1" id="ou0-Qu-itZ"/></connections></menuItem></items></menu></menuItem>
+<menuItem title="編輯" id="ou0-Ed-itX"><modifierMask key="keyEquivalentModifierMask"/><menu key="submenu" title="編輯" id="ou0-Ed-itY"><items><menuItem title="還原" keyEquivalent="z" id="ou0-Un-doX"><connections><action selector="undo:" target="-1" id="ou0-Un-doZ"/></connections></menuItem>
+<menuItem title="重做" keyEquivalent="Z" id="ou0-Re-doX"><connections><action selector="redo:" target="-1" id="ou0-Re-doZ"/></connections></menuItem>
+<menuItem isSeparatorItem="YES" id="ou0-Se-p4X"/>
+<menuItem title="剪下" keyEquivalent="x" id="ou0-Cu-tcX"><connections><action selector="cut:" target="-1" id="ou0-Cu-tcZ"/></connections></menuItem>
+<menuItem title="拷貝" keyEquivalent="c" id="ou0-Co-pyX"><connections><action selector="copy:" target="-1" id="ou0-Co-pyZ"/></connections></menuItem>
+<menuItem title="貼上" keyEquivalent="v" id="ou0-Pa-stX"><connections><action selector="paste:" target="-1" id="ou0-Pa-stZ"/></connections></menuItem></items></menu></menuItem>
+<menuItem title="視窗" id="ou0-Wi-ndX"><modifierMask key="keyEquivalentModifierMask"/><menu key="submenu" title="視窗" systemMenu="window" id="ou0-Wi-ndY"><items><menuItem title="關閉" keyEquivalent="w" id="ou0-Cl-osX"><connections><action selector="performClose:" target="-1" id="ou0-Cl-osZ"/></connections></menuItem>
+<menuItem title="縮到最小" keyEquivalent="m" id="ou0-Mi-niX"><connections><action selector="performMiniaturize:" target="-1" id="ou0-Mi-niZ"/></connections></menuItem>
+<menuItem title="縮放" id="ou0-Zo-omX"><modifierMask key="keyEquivalentModifierMask"/><connections><action selector="performZoom:" target="-1" id="ou0-Zo-omZ"/></connections></menuItem>
+<menuItem title="進入全螢幕" keyEquivalent="f" id="ou0-Fu-llX"><modifierMask key="keyEquivalentModifierMask" control="YES" command="YES"/><connections><action selector="toggleFullScreen:" target="-1" id="ou0-Fu-llZ"/></connections></menuItem></items></menu></menuItem>
+            </items>
+            <point key="canvasLocation" x="142" y="-258"/>
+        </menu>
+        <window title="OuOPlayer" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" releasedWhenClosed="NO" animationBehavior="default" id="QvC-M9-y7g" customClass="MainFlutterWindow" customModule="Runner" customModuleProvider="target">
+            <windowStyleMask key="styleMask" titled="YES" closable="YES" miniaturizable="YES" resizable="YES"/>
+            <rect key="contentRect" x="335" y="390" width="1280" height="800"/>
+            <rect key="screenRect" x="0.0" y="0.0" width="2560" height="1577"/>
+            <view key="contentView" wantsLayer="YES" id="EiT-Mj-1SZ">
+                <rect key="frame" x="0.0" y="0.0" width="1280" height="800"/>
+                <autoresizingMask key="autoresizingMask"/>
+            </view>
+        </window>
+    </objects>
+</document>

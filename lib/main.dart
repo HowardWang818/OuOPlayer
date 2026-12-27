@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 
+import 'config/platform.dart';
 import 'app.dart';
 import 'ui/pages/onboarding_page.dart' show firstRunProvider;
 import 'data/db/database.dart';
@@ -32,8 +33,8 @@ import 'ui/widgets/song_font.dart';
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   await loadSongFont();
-  if (Platform.isWindows || Platform.isLinux) {
-    JustAudioMediaKit.ensureInitialized(windows: true, linux: true);
+  if (isDesktop || Platform.isLinux) {
+    JustAudioMediaKit.ensureInitialized(windows: true, linux: true, macOS: true);
     JustAudioMediaKit.title = 'OuOPlayer';
   }
 
@@ -117,7 +118,7 @@ Future<void> main(List<String> args) async {
   }
 
   // First launch on desktop: scan the default Music folder automatically.
-  if (Platform.isWindows && (await db.trackIds()).isEmpty) {
+  if (isDesktop && (await db.trackIds()).isEmpty) {
     LibraryScanner scanner = container.read(scannerProvider);
     scanner.scan({...settings.musicDirs, settings.downloadDir}.toList());
   }

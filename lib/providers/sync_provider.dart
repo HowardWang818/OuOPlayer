@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../config/platform.dart';
 import '../app.dart' show rootNavigatorKey;
 import '../config/google_config.dart';
 import '../data/models/track.dart';
@@ -462,7 +463,7 @@ final syncTriggersProvider = Provider<void>((ref) {
       if (!seen) return;
       front = true;
       final now = DateTime.now();
-      final focused = Platform.isWindows &&
+      final focused = isDesktop &&
           state == AppLifecycleState.resumed &&
           (lookedAt == null || now.difference(lookedAt!) > const Duration(seconds: 15));
       if (wasSeen && !focused) return;

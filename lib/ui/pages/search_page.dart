@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../config/platform.dart';
 import 'podcast_search_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -133,7 +134,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: Row(children: [
-            for (final (tabOnline, tabPodcast, label) in [(false, false, '音樂庫'), (true, false, '網路'), (true, true, 'Podcast')])
+            for (final (tabOnline, tabPodcast, label) in [(false, false, '音樂庫'), if (hasDownloads) (true, false, '網路'), (true, true, 'Podcast')])
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: ChoiceChip(
@@ -199,7 +200,7 @@ class _UrlActions extends ConsumerWidget {
         subtitle: Text(url, maxLines: 1, overflow: TextOverflow.ellipsis),
         onTap: () => handler.playTracks([Track.fromUrl(url)]),
       ),
-      ListTile(
+      if (hasDownloads) ListTile(
         leading: const Icon(Icons.download),
         title: const Text('下載到本機'),
         subtitle: const Text('直連檔案直接下載，其他網址交給 yt-dlp'),
@@ -207,7 +208,7 @@ class _UrlActions extends ConsumerWidget {
           if (await startDownload(context, url) && context.mounted) ref.read(tabProvider.notifier).set(3);
         },
       ),
-      ListTile(
+      if (hasDownloads) ListTile(
         leading: const Icon(Icons.file_download_outlined),
         title: const Text('以直接下載方式下載'),
         onTap: () async {

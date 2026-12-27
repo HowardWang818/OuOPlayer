@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../config/platform.dart';
 import '../../data/models/track.dart';
 import '../../providers/providers.dart';
 import '../../services/missing_songs.dart';
@@ -151,7 +152,7 @@ class _MissingSongsPageState extends ConsumerState<MissingSongsPage> {
     return Scaffold(
       appBar: AppBar(title: Text(_picked == null ? '缺少的歌曲（${list.length}）' : '已選 ${_picked!.length} 首'), actions: [
         if (_picked != null) ...[
-          IconButton(
+          if (hasDownloads) IconButton(
             tooltip: '下載',
             icon: const Icon(Icons.download_rounded),
             onPressed: _picked!.isEmpty || _all ? null : () => _downloadAll([for (final t in songs) if (_picked!.contains(t.id)) t]),
@@ -168,7 +169,7 @@ class _MissingSongsPageState extends ConsumerState<MissingSongsPage> {
       body: list.isEmpty
           ? const EmptyState(icon: Icons.check_circle_outline_rounded, title: '沒有缺少的歌曲')
           : ListView(children: [
-              Padding(
+              if (hasDownloads) Padding(
                 padding: const EdgeInsets.all(16),
                 child: FilledButton.icon(
                   icon: _all ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.download_rounded),
@@ -208,7 +209,7 @@ class _MissingSongsPageState extends ConsumerState<MissingSongsPage> {
                 icon: const Icon(Icons.library_music_outlined),
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PickReplacementPage(missing: t))),
               ),
-              _unsure.containsKey(t.id)
+              if (hasDownloads) _unsure.containsKey(t.id)
                   ? TextButton(onPressed: () => _choose(t), child: const Text('選擇'))
                   : IconButton(tooltip: '下載', icon: const Icon(Icons.download_rounded), onPressed: () => _downloadOne(t)),
             ]),

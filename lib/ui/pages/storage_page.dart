@@ -1,8 +1,7 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../config/platform.dart';
 import '../../providers/providers.dart';
 import '../../services/artist_images.dart';
 import '../../services/storage_usage.dart';
@@ -106,16 +105,16 @@ class _StoragePageState extends ConsumerState<StoragePage> {
             title: Text(k.label),
             subtitle: Text('${_sizes[k] == null ? '計算中…' : formatBytes(_sizes[k]!)}\n${k.description}', style: TextStyle(color: muted)),
             isThreeLine: true,
-            trailing: Platform.isWindows
+            trailing: isDesktop
                 ? SettingButton('清除', onPressed: _busy || (_sizes[k] ?? 0) == 0 ? null : () => _clear(k))
                 : TextButton(onPressed: _busy || (_sizes[k] ?? 0) == 0 ? null : () => _clear(k), child: const Text('清除')),
           ),
-        const Divider(),
-        ListTile(
+        if (hasMvs) const Divider(),
+        if (hasMvs) ListTile(
           leading: const Icon(Icons.tv),
           title: const Text('MV'),
           subtitle: Text(_mv == null ? '計算中…' : formatBytes(_mv!), style: TextStyle(color: muted)),
-          trailing: Platform.isWindows
+          trailing: isDesktop
               ? SettingButton('刪除全部', onPressed: _busy || (_mv ?? 0) == 0 ? null : _clearMv)
               : TextButton(onPressed: _busy || (_mv ?? 0) == 0 ? null : _clearMv, child: const Text('刪除全部')),
         ),

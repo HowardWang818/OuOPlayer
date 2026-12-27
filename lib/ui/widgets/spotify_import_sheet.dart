@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
+import '../../config/platform.dart';
 import '../../data/models/track.dart';
 import '../../providers/providers.dart';
 import '../../providers/sync_provider.dart' show offerSyncIn;
@@ -233,7 +234,7 @@ Future<void> importSpotify(BuildContext context, WidgetRef ref, {List<PlatformFi
               Navigator.pop(ctx);
               Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const MissingSongsPage()));
             },
-            child: const Text('下載缺少的歌曲'),
+            child: Text(hasDownloads ? '下載缺少的歌曲' : '缺少的歌曲'),
           ),
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('好')),
       ],

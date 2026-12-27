@@ -9,6 +9,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../config/platform.dart';
 import '../data/db/database.dart';
 import '../data/models/mv.dart';
 import '../data/models/track.dart';
@@ -546,9 +547,8 @@ class AppSettings {
 
   static Future<({List<String> music, String download})> _defaultDirs() async {
     if (Platform.isWindows && isDemo) return (music: [demoFolderWindows], download: demoFolderWindows);
-    if (Platform.isWindows) {
-      final home = Platform.environment['USERPROFILE'] ?? '';
-      final music = p.join(home, 'Music');
+    if (isDesktop) {
+      final music = p.join(homeFolder, 'Music');
       return (music: [music], download: p.join(music, 'OuOPlayer'));
     }
     if (Platform.isAndroid && isDemo) return (music: [demoFolder], download: demoFolder);

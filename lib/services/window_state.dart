@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
 
@@ -8,10 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../config/platform.dart';
 import '../data/db/database.dart';
 import '../providers/providers.dart';
 
-/// Windows: the window comes back where it was, as big as it was.
+/// The window comes back where it was, as big as it was.
 class WindowState with WindowListener {
   WindowState._(this.db);
   final AppDatabase db;
@@ -29,11 +29,12 @@ class WindowState with WindowListener {
   }
 
   static Future<void> init(AppDatabase db, {bool hidden = false}) async {
-    if (!Platform.isWindows) return;
+    if (!isDesktop) return;
     await windowManager.ensureInitialized();
     await windowManager.setMinimumSize(minimum);
-    // The app draws its own bar (TitleBar), in its own colours.
-    await windowManager.setTitleBarStyle(TitleBarStyle.hidden, windowButtonVisibility: false);
+    // The app draws its own bar (TitleBar), in its own colours; on the
+    // Mac the system's three buttons stay, at its left.
+    await windowManager.setTitleBarStyle(TitleBarStyle.hidden, windowButtonVisibility: isMac);
     final s = await db.allSettings();
     try {
       final j = jsonDecode(s['window_bounds'] ?? '') as Map;

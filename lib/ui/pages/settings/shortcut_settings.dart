@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../config/platform.dart';
 import '../../shell/app_shortcuts.dart';
 import '../../widgets/dialogs.dart';
 import 'section_page.dart';
@@ -114,7 +115,7 @@ class _KeyCaptureState extends State<KeyCapture> {
     return AlertDialog(
       title: Text('變更「${widget.action.label}」'),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('請按下新的按鍵，可以搭配 Ctrl、Shift、Alt。\n按 Esc 設為未指定。'),
+        Text('請按下新的按鍵，可以搭配 ${isMac ? '⌘、⇧、⌥' : 'Ctrl、Shift、Alt'}。\n按 Esc 設為未指定。'),
         const SizedBox(height: 16),
         Text(picked == null ? '等待按鍵…' : picked.combo?.label ?? '未指定', style: Theme.of(context).textTheme.titleLarge),
       ]),

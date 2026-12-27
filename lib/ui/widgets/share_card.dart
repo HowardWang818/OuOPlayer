@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../config/platform.dart';
 import '../../data/models/track.dart';
 import '../../providers/providers.dart';
 import 'art_image.dart';
@@ -62,12 +63,12 @@ class _ShareDialogState extends ConsumerState<_ShareDialog> {
         await const MethodChannel('ouo/share').invokeMethod('image', {'path': file.path, 'text': '${widget.track.title} - ${widget.track.artist}'});
         if (mounted) Navigator.pop(context);
       } else {
-        // Windows: saved to Pictures\OuOPlayer and shown in File Explorer.
-        final dir = Directory(p.join(Platform.environment['USERPROFILE'] ?? '', 'Pictures', 'OuOPlayer'));
+        // A computer: saved to Pictures/OuOPlayer and shown there.
+        final dir = Directory(p.join(homeFolder, 'Pictures', 'OuOPlayer'));
         await dir.create(recursive: true);
         final file = File(p.join(dir.path, name));
         await file.writeAsBytes(png);
-        await Process.run('explorer.exe', ['/select,', file.path]);
+        await revealFile(file.path);
         if (mounted) {
           toast(context, '圖片已儲存');
           Navigator.pop(context);

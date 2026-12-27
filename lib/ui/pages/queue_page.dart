@@ -1,9 +1,9 @@
-import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../config/platform.dart';
 import '../../data/models/track.dart';
 import '../../providers/providers.dart';
 import '../../theme/app_theme.dart';
@@ -54,7 +54,7 @@ class QueueList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!Platform.isWindows) return _list(context, ref, null);
+    if (!isDesktop) return _list(context, ref, null);
     return LayoutBuilder(builder: (context, c) {
       final extent = wholeRows(c.maxHeight, row: Looks.of(context).compact ? compactRowHeight : rowHeight);
       return NotificationListener<ScrollEndNotification>(onNotification: (n) => _snap(n, extent), child: _list(context, ref, extent));
@@ -112,4 +112,4 @@ class QueueList extends ConsumerWidget {
 }
 
 /// Phone: a long press anywhere on the row drags it too.
-Widget _longPressDrag(int index, Widget row) => Platform.isWindows ? row : ReorderableDelayedDragStartListener(index: index, child: row);
+Widget _longPressDrag(int index, Widget row) => isDesktop ? row : ReorderableDelayedDragStartListener(index: index, child: row);

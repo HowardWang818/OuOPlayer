@@ -2,12 +2,21 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
-/// Moves files to the Recycle Bin (Windows) or the system trash (Android 11+)
+import '../config/platform.dart';
+
+/// Moves files to the Recycle Bin (Windows), the Trash (Mac) or the system trash (Android 11+)
 /// instead of deleting them for good. On Android one confirmation dialog
 /// covers all files. Returns false if the user declined; throws with a
 /// readable message on errors worth showing.
 Future<bool> moveToTrash(List<String> paths) async {
   if (paths.isEmpty) return true;
+  if (isMac) {
+    try {
+      return await const MethodChannel('ouo/trash').invokeMethod<bool>('trash', {'paths': paths}) ?? false;
+    } on PlatformException catch (e) {
+      throw '無法移到垃圾桶：${e.message ?? ''}';
+    }
+  }
   if (Platform.isWindows) {
     // Paths go in through an environment variable, never into the script text.
     final r = await Process.run(
@@ -93,4 +102,4 @@ Future<bool> openAllFilesSettings() async {
   }
 }
 
-String get trashName => Platform.isWindows ? '資源回收筒' : '垃圾桶';
+String get trashName => Platform.isWindows && !isMac ? '資源回收筒' : '垃圾桶';

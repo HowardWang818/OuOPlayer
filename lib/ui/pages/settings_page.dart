@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../config/platform.dart';
 import '../../providers/providers.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/hover.dart';
@@ -57,11 +58,11 @@ List<({IconData icon, String title, String subtitle, Widget page})> _sections(bo
       (
         icon: Icons.tune,
         title: '一般',
-        subtitle: Platform.isWindows ? '系統匣、開機啟動、Discord 狀態、刪除方式' : '省電限制、刪除方式',
+        subtitle: Platform.isWindows ? '系統匣、開機啟動、Discord 狀態、刪除方式' : isMac ? '刪除方式' : '省電限制、刪除方式',
         page: const GeneralSettingsPage()
       ),
       (icon: Icons.library_music_outlined, title: '音樂庫', subtitle: '音樂資料夾、掃描、檢查已不存在的歌曲、封面與歌手圖片', page: const LibrarySettingsPage()),
-      (icon: Icons.play_circle_outline, title: '播放', subtitle: '等化器、淡入淡出、音量標準化、睡眠計時器', page: const PlaybackSettingsPage()),
+      (icon: Icons.play_circle_outline, title: '播放', subtitle: hasSoundEffects ? '等化器、淡入淡出、音量標準化、睡眠計時器' : '淡入淡出、睡眠計時器', page: const PlaybackSettingsPage()),
       (icon: Icons.podcasts, title: 'Podcast', subtitle: '播放速度、跳過靜音、快轉秒數、自動下載、自動刪除下載', page: const PodcastSettingsPage()),
       (
         icon: Icons.lyrics_outlined,
@@ -70,7 +71,7 @@ List<({IconData icon, String title, String subtitle, Widget page})> _sections(bo
         page: const LyricsSettingsPage()
       ),
       (icon: Icons.queue_music, title: '播放清單', subtitle: '智慧播放清單、允許重複', page: const PlaylistSettingsPage()),
-      (
+      if (hasDownloads) (
         icon: Icons.download_outlined,
         title: '下載與線上',
         subtitle: Platform.isAndroid ? '下載位置、Wi-Fi 提醒、yt-dlp、YouTube 金鑰' : '下載位置、yt-dlp、YouTube 金鑰',
@@ -81,7 +82,7 @@ List<({IconData icon, String title, String subtitle, Widget page})> _sections(bo
       if (syncAvailable) (icon: Icons.sync, title: '同步', subtitle: 'Google 雲端硬碟：選定的播放清單和歌曲在手機和電腦之間同步', page: const SyncSettingsPage()),
       (icon: Icons.backup_outlined, title: '備份與還原', subtitle: '手動備份、自動備份、從備份清單還原', page: const BackupPage()),
       (icon: Icons.storage_outlined, title: '儲存空間', subtitle: '封面、歌手圖片、歌詞、下載暫存檔佔用的空間', page: const StoragePage()),
-      if (Platform.isWindows) (icon: Icons.keyboard_outlined, title: '快捷鍵', subtitle: '自訂電腦快捷鍵', page: const ShortcutSettingsEntry()),
+      if (isDesktop) (icon: Icons.keyboard_outlined, title: '快捷鍵', subtitle: '自訂電腦快捷鍵', page: const ShortcutSettingsEntry()),
       // After 快捷鍵 (Windows) / 儲存空間 (phone): set once, looked at now and then.
       (icon: Icons.palette_outlined, title: '外觀', subtitle: '深色／淺色、顏色主題、播放頁、清單密度、圓角、歌名字體${AppIcon.supported ? '、App 圖示' : ''}', page: const AppearanceSettingsPage()),
       (icon: Icons.info_outline, title: '關於與更新', subtitle: '版本 $appVersion${Updater.supported ? ' • 檢查更新' : ''}', page: const AboutSettingsPage()),
@@ -97,7 +98,7 @@ class SettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dev = ref.watch(settingsProvider.select((s) => s.devOptions));
-    if (Platform.isWindows) return _OnePageSettings(key: ValueKey(dev), dev: dev);
+    if (isDesktop) return _OnePageSettings(key: ValueKey(dev), dev: dev);
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     return Scaffold(
       appBar: AppBar(title: const Text('設定')),
