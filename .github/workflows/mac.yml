@@ -25,7 +25,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
-      OUO_WORK: ${{ github.workspace }}/../ouo-work
+      OUO_WORK: /Users/runner/ouo-work
       OUO_SRC: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: OuOPlayer-${{ matrix.os }}
-          path: ${{ github.workspace }}/../ouo-work/OuOPlayer-*.dmg
+          path: /Users/runner/ouo-work/OuOPlayer-*.dmg
           if-no-files-found: error
       - name: Open it and look
         run: bash tool/mac_look.sh
