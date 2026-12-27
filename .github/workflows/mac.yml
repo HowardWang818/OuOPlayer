@@ -1,7 +1,6 @@
 # The Mac version (its own number, tool/mac_version, until the user joins it
 # with the phone's and Windows'). Runs on the `mac` branch only; the .dmg is
-# this run's artifact, nothing is published. An Apple and an Intel machine:
-# each builds for both kinds.
+# this run's artifact, nothing is published.
 name: Mac
 
 on:
@@ -18,11 +17,7 @@ concurrency:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, macos-15-intel]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-15
     timeout-minutes: 90
     env:
       OUO_WORK: /Users/runner/ouo-work
@@ -33,7 +28,7 @@ jobs:
         run: bash tool/mac_build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: OuOPlayer-${{ matrix.os }}
+          name: OuOPlayer-mac
           path: /Users/runner/ouo-work/OuOPlayer-*.dmg
           if-no-files-found: error
       - name: Open it and look
@@ -55,5 +50,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: look-${{ matrix.os }}
+          name: look
           path: look/

@@ -31,7 +31,8 @@ main() {
   echo "2/5 準備 Flutter $FLUTTER_VERSION"
   if [ "$(cat "$work/flutter.version" 2> /dev/null || true)" != "$FLUTTER_VERSION" ]; then
     local arch file sha; arch=$(uname -m)
-    file=flutter_macos_$([ "$arch" = arm64 ] && echo arm64_)$FLUTTER_VERSION-stable.zip
+    file=flutter_macos_$FLUTTER_VERSION-stable.zip
+    if [ "$arch" = arm64 ]; then file=flutter_macos_arm64_$FLUTTER_VERSION-stable.zip; fi
     sha=FLUTTER_SHA_$arch
     curl -fsSL "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/$file" -o "$work/flutter.zip"
     echo "${!sha}  $work/flutter.zip" | shasum -a 256 -c - > /dev/null
