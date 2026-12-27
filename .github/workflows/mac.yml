@@ -33,6 +33,12 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: Mac tests
         run: flutter test test/mac010_test.dart
+      # The podspec does this too, but says nothing when it fails.
+      - name: libmpv
+        run: |
+          cd third_party/media_kit_libs_macos_video/macos
+          make
+          ls -la Frameworks Frameworks/.symlinks/mpv Frameworks/.symlinks/mpv/ Frameworks/.symlinks/mpv/*/
       - name: Playback check, build
         run: |
           flutter build macos --release -t tool/mac_check.dart
