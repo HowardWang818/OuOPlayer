@@ -27,8 +27,6 @@ jobs:
     env:
       OUO_WORK: ${{ github.workspace }}/../ouo-work
       OUO_SRC: ${{ github.workspace }}
-      # As on a Mac that has nothing but Xcode.
-      OUO_OWN_PODS: "1"
     steps:
       - uses: actions/checkout@v4
       - name: Build OuOPlayer
@@ -48,8 +46,9 @@ jobs:
       - name: Playback check
         if: always()
         run: |
-          export GEM_HOME="$OUO_WORK/gems" GEM_PATH="$OUO_WORK/gems" LANG=en_US.UTF-8
-          export PATH="$OUO_WORK/flutter/bin:$OUO_WORK/gems/bin:$PATH" OUO_CHECK_DIR="$PWD/test/fixtures"
+          export LANG=en_US.UTF-8
+          export PATH="$OUO_WORK/flutter/bin:$PATH" OUO_CHECK_DIR="$PWD/test/fixtures"
+          mkdir -p look
           flutter build macos --release -t tool/mac_check.dart
           perl -e 'alarm 120; exec @ARGV' build/macos/Build/Products/Release/OuOPlayer.app/Contents/MacOS/OuOPlayer 2>&1 | tee look/check.log
           grep -q "CHECK plain OK" look/check.log

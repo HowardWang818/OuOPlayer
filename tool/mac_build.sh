@@ -33,7 +33,7 @@ main() {
     local arch file sha; arch=$(uname -m)
     file=flutter_macos_$([ "$arch" = arm64 ] && echo arm64_)$FLUTTER_VERSION-stable.zip
     sha=FLUTTER_SHA_$arch
-    curl -fL --progress-bar "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/$file" -o "$work/flutter.zip"
+    curl -fsSL "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/$file" -o "$work/flutter.zip"
     echo "${!sha}  $work/flutter.zip" | shasum -a 256 -c - > /dev/null
     rm -rf "$work/flutter"
     ditto -xk "$work/flutter.zip" "$work"
@@ -51,6 +51,7 @@ main() {
       /usr/bin/gem install --no-document ffi -v 1.16.3
       /usr/bin/gem install --no-document securerandom -v 0.3.2
       /usr/bin/gem install --no-document zeitwerk -v 2.6.18
+      /usr/bin/gem install --no-document drb -v 2.0.6
       /usr/bin/gem install --no-document activesupport -v 6.1.7.10
       /usr/bin/gem install --no-document cocoapods -v "$PODS_VERSION"
     fi
