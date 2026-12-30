@@ -239,6 +239,14 @@ public class AudioService extends MediaBrowserServiceCompat {
                     }
                 }
             }
+            // OuOPlayer 1.29.2: inSampleSize only halves, so a 1000 px cover
+            // would stay as it is; never larger than asked for.
+            if (bitmap != null && config.artDownscaleWidth != -1) {
+                float scale = Math.min((float)config.artDownscaleWidth / bitmap.getWidth(), (float)config.artDownscaleHeight / bitmap.getHeight());
+                if (scale < 1) {
+                    bitmap = Bitmap.createScaledBitmap(bitmap, Math.max(1, Math.round(bitmap.getWidth() * scale)), Math.max(1, Math.round(bitmap.getHeight() * scale)), true);
+                }
+            }
             artBitmapCache.put(artUriString, bitmap);
             return bitmap;
         } catch (Exception e) {

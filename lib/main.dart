@@ -67,6 +67,10 @@ Future<void> main(List<String> args) async {
       androidStopForegroundOnPause: true,
       androidNotificationIcon: 'drawable/ic_stat_music',
       androidBrowsableRootExtras: CarBrowser.rootExtras,
+      // 1.29.2: the cover goes along with every lyric line; the full 1200 px
+      // one each time was a lot for the car.
+      artDownscaleWidth: 600,
+      artDownscaleHeight: 600,
     ),
   );
   // The last queue loads in the background: a song that can't be opened

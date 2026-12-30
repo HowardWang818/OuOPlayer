@@ -492,7 +492,7 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       _refreshLiked();
       // Playlists, likes and new songs show up in the car too (batched).
       _carRefresh?.cancel();
-      _carRefresh = Timer(const Duration(seconds: 2), _car.changed);
+      _carRefresh = Timer(const Duration(seconds: 2), () => unawaited(_car.refresh()));
     });
   }
 
@@ -525,7 +525,7 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     _onPodcastTrack(t, i);
     _refreshLiked();
     // 1.27.5: the car's open lists move their ▶.
-    _car.changed();
+    unawaited(_car.refresh());
     if (record && recordPlays && t.source != TrackSource.preview) {
       _db.addHistory(t);
       _startLog(t);
@@ -754,6 +754,7 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   CarBrowser? get carBrowser => _car.browser;
   set carBrowser(CarBrowser? b) {
     b?.playingUri ??= () => currentTrack?.uri;
+    b?.playingEpisode ??= () => currentTrack?.isEpisode ?? false;
     _car.browser = b;
   }
   final _car = CarLibrary();
@@ -904,7 +905,7 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     final seekSides = episode && podcastSideSeek;
     final rewindButton = MediaControl.custom(androidIcon: seekIcon(false, seekSeconds), label: '倒退 $seekSeconds 秒', name: rewindAction);
     final forwardButton = MediaControl.custom(androidIcon: seekIcon(true, seekSeconds), label: '快轉 $seekSeconds 秒', name: forwardAction);
-    playbackState.add(playbackState.value.copyWith(
+    final next = playbackState.value.copyWith(
       controls: [
         // 1.27.8: 倒退／快轉 either side of play (the compact notification's
         // three); otherwise previous / next as before.
@@ -951,7 +952,24 @@ class OuoAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         LoopMode.one: AudioServiceRepeatMode.one,
         LoopMode.all: AudioServiceRepeatMode.all,
       }[player.loopMode]!,
-    ));
+    );
+    if (worthSending(playbackState.value, next)) playbackState.add(next);
+  }
+
+  /// 1.29.2: whether [next] says anything the system and the car don't know.
+  /// The player reports up to twice a second while it buffers; how much is
+  /// buffered isn't shown anywhere, and the position moves on by itself.
+  static bool worthSending(PlaybackState last, PlaybackState next) {
+    String buttons(PlaybackState s) => [for (final c in s.controls) '${c.androidIcon}|${c.label}|${c.action}|${c.customAction?.name}'].join(',');
+    return last.playing != next.playing ||
+        last.processingState != next.processingState ||
+        last.speed != next.speed ||
+        last.queueIndex != next.queueIndex ||
+        last.shuffleMode != next.shuffleMode ||
+        last.repeatMode != next.repeatMode ||
+        last.androidCompactActionIndices == null ||
+        buttons(last) != buttons(next) ||
+        (last.position - next.position).abs() > const Duration(milliseconds: 500);
   }
 
   /// 1.25.0: a podcast episode kept on the device plays from its file.

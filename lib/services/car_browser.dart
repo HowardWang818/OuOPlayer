@@ -184,6 +184,21 @@ class CarBrowser {
     ];
   }
 
+  /// Whether what plays is an episode (set with [playingUri]).
+  bool Function()? playingEpisode;
+
+  /// 1.29.2: all that shows of a list, to tell whether it changed. A show's
+  /// episodes come from the internet, so there only what this device knows
+  /// counts: how far each was heard, and which one plays.
+  Future<String> look(String parent) async {
+    if (parent.startsWith('podcast:')) {
+      return '${await db.podcastProgress()}|${playingEpisode?.call() ?? false ? playingUri?.call() : null}';
+    }
+    return [
+      for (final m in await children(parent)) '${m.id}|${m.title}|${m.artist}|${m.album}|${m.duration}|${m.artUri}|${m.extras}',
+    ].join('\n');
+  }
+
   /// The songs of a list id (empty for unknown ids).
   Future<List<Track>> tracksOf(String listId) async {
     final colon = listId.indexOf(':');
@@ -253,6 +268,9 @@ class CarLibrary {
   /// One stream per list the car has opened; an event reloads that list.
   final _lists = <String, BehaviorSubject<Map<String, dynamic>>>{};
 
+  /// What each list looked like when the car last got it (1.29.2).
+  final _served = <String, String>{};
+
   CarBrowser? get browser => _browser;
   set browser(CarBrowser? b) {
     _browser = b;
@@ -260,9 +278,37 @@ class CarLibrary {
     changed();
   }
 
+  /// Every open list, whatever is in it.
   void changed() {
     for (final s in _lists.values) {
       s.add(const {});
+    }
+  }
+
+  Future<void>? _refreshing;
+  bool _again = false;
+
+  /// 1.29.2: only the open lists that now look different. Reloading them all
+  /// at every song kept the car's screen busy while it draws the map.
+  Future<void> refresh() {
+    _again = true;
+    return _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
+  }
+
+  Future<void> _refresh() async {
+    while (_again) {
+      _again = false;
+      for (final MapEntry(key: id, value: list) in _lists.entries.toList()) {
+        final before = _served[id];
+        String? now;
+        try {
+          now = await _browser?.look(id);
+        } catch (_) {}
+        if (before != null && before == now) continue;
+        // Kept at once: the same change isn't told twice before the car asks.
+        if (now != null) _served[id] = now;
+        list.add(const {});
+      }
     }
   }
 
@@ -272,7 +318,11 @@ class CarLibrary {
   Future<List<MediaItem>> children(String parentMediaId) async {
     try {
       if (_browser == null) await _ready.future.timeout(waitLimit);
-      return await _browser?.children(parentMediaId) ?? const [];
+      final b = _browser;
+      if (b == null) return const [];
+      // Taken before the list: a change in between is told, not missed.
+      if (_lists.containsKey(parentMediaId)) _served[parentMediaId] = await b.look(parentMediaId);
+      return await b.children(parentMediaId);
     } catch (_) {
       return const [];
     }
